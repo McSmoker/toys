@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Plan</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23222838'/><path d='M4 20h24v3H4zM6 23h3v5H6zM23 23h3v5h-3z' fill='%23c99a5c'/><circle cx='12' cy='14' r='5' fill='%23ff3a50'/><circle cx='21' cy='14' r='5' fill='%232f9dff'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<noscript>Open Plan needs JavaScript.</noscript>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module">import { App } from './js/ui/app.js'; if (new URLSearchParams(location.search).has('bare')) window.bare = true; else window.app = new App();</script>
+</body>
+</html>
