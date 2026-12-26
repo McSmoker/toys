@@ -59,9 +59,9 @@ export class Pole {
 	constructor(scene, a, look) {
 		this.g = new THREE.Group(); scene.add(this.g); const [x, z] = place(a, -10.4, 1.5); stand(M, x, z, 0, facing(a)); M.decompose(this.g.position, this.g.quaternion, this.g.scale);
 		const b = new Builder().put('cyl', '#8d5c34', 0, 2.6, 0, 0.2, 5.2, 0.2).put('ball', PEOPLES[look].color, 0, 5.3, 0, 0.5); this.g.add(b.mesh());
-		this.cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6, 8, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); this.cloth.geometry.translate(1.3, 0, 0); this.base = this.cloth.geometry.attributes.position.array.slice(); this.g.add(this.cloth); this.v = -1; this.at = 0; this.cloth.visible = false; this.a = a;
+		this.cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6, 8, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); this.cloth.geometry.translate(1.3, 0, 0); this.base = this.cloth.geometry.attributes.position.array.slice(); this.g.add(this.cloth); this.v = -1; this.at = 0; this.fall = 0; this.cloth.visible = false; this.a = a;
 	}
 	set(v, t) { if (v === this.v) return; this.v = v; this.at = t; this.cloth.visible = v >= 0; if (v >= 0) { this.cloth.material.map = iconTex(v); this.cloth.material.needsUpdate = true; } }
-	frame(t) { if (this.v < 0) return; const k = smooth((t - this.at) / 0.6), p = this.cloth.geometry.attributes.position; this.cloth.position.y = 1.5 + 2.4 * k; for (let i = 0; i < p.count; i++) { const x = this.base[i * 3]; p.array[i * 3 + 2] = Math.sin(t * 4 - x * 1.8) * 0.14 * x * 0.6; } p.needsUpdate = true; }
+	frame(t) { if (this.v < 0) return; const k = smooth((t - this.at) / 0.6), p = this.cloth.geometry.attributes.position; this.cloth.position.y = (1.5 + 2.4 * k) * (1 - this.fall * this.fall) + 0.2 * this.fall; this.cloth.rotation.set(this.fall * 1.3, 0, -this.fall * 1.9); for (let i = 0; i < p.count; i++) { const x = this.base[i * 3]; p.array[i * 3 + 2] = Math.sin(t * 4 - x * 1.8) * 0.14 * x * 0.6; } p.needsUpdate = true; }
 }
 export { spot3, h01 };

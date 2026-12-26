@@ -1,19 +1,11 @@
 // Things on the meadow stage.
-import { Builder } from './kit.js';
-import { table, wall } from './village.js';
+import { THREE, Builder } from './kit.js';
+import { table } from './village.js';
 const made = {};
 const MAKE = {
 	table: (b) => { table(b, 5); for (const z of [-0.75, 0.75]) b.put('box', '#8d5c34', 0, 0.22, z, 2, 0.12, 0.3); for (const s of [-1, 1]) { table(b, 0); b.put('ball', '#c96a2a', s * 0.35, 0.8, 0, 0.6, 0.4, 0.42); } },
-	cake: (b) => { b.put('cyl', '#fff', 0, 0.06, 0, 2.3, 0.1, 2.3).put('cyl', '#ffb3cc', 0, 0.45, 0, 2, 0.75, 2).put('cyl', '#fff6e6', 0, 0.85, 0, 2.05, 0.14, 2.05).put('cyl', '#ff8fb4', 0, 1.15, 0, 1.3, 0.6, 1.3).put('cyl', '#fff6e6', 0, 1.47, 0, 1.35, 0.12, 1.35).put('ball', '#d93a3a', 0, 1.7, 0, 0.42); for (let i = 0; i < 8; i++) b.put('ball', '#d93a3a', Math.cos(i * 0.785) * 0.85, 0.98, Math.sin(i * 0.785) * 0.85, 0.22); },
-	fire: (b) => { for (let i = 0; i < 5; i++) b.put('cyl', '#8d5c34', Math.cos(i * 1.26) * 0.4, 0.25, Math.sin(i * 1.26) * 0.4, 0.22, 1.1, 0.22, 0.9, -i * 1.26 + 1.57); b.put('cone', '#ff7a2a', 0, 0.9, 0, 1, 1.6, 1).put('cone', '#ffd23f', 0.05, 0.75, 0.12, 0.62, 1.1, 0.62); for (let i = 0; i < 9; i++) b.put('rock', '#a9a4b4', Math.cos(i * 0.7) * 0.95, 0.12, Math.sin(i * 0.7) * 0.95, 0.4); },
-	wall: (b) => { b.at(turn()); wall(b, 5.6, 1.6); }, tent: (b) => { b.put('pyr', '#ff9d3c', 0, 1, 0, 2.2, 2, 2).put('pyr', '#fff3dc', 0, 1.35, 0, 1.5, 1.35, 1.4).put('cone', '#5a2f1a', 0, 0.5, 0.75, 0.8, 1, 0.3).put('ball', '#ffd23f', 0, 2.05, 0, 0.25); },
-	turnip: (b) => { b.put('ball', '#f7eef4', 0, 0.8, 0, 1.6).put('ball', '#c76bb0', 0, 1.15, 0, 1.4, 1, 1.4).put('cone', '#f7eef4', 0, 0.05, 0, 0.35, 0.5, 0.35, Math.PI); for (const s of [-1, 0, 1]) b.put('ball', '#4fae57', s * 0.22, 1.95, 0, 0.2, 0.8, 0.12, 0, 0, -s * 0.5); },
-	ladder: (b) => { for (const s of [-1, 1]) b.put('cyl', '#c98f58', 0, 1.1, s * 0.3, 0.1, 2.3, 0.1); for (let i = 0; i < 6; i++) b.put('cyl', '#8d5c34', 0, 0.2 + i * 0.36, 0, 0.08, 0.62, 0.08, Math.PI / 2); },
 	pot: (b) => { b.put('cup', '#c96a3a', 0, 0.22, 0, 0.6, 0.44, 0.6).put('ring', '#e08850', 0, 0.44, 0, 0.62, 0.9, 0.62).put('ball', '#4fae57', 0, 0.55, 0, 0.44, 0.3, 0.44).put('ball', '#ffb347', 0.08, 0.68, 0, 0.2); },
-	mound: (b) => { b.put('dome', '#9a6b45', 0, 0, 0, 1.7, 1, 1.4).put('rock', '#7d5436', 0.4, 0.3, 0.3, 0.4).put('rock', '#b07d52', -0.4, 0.3, 0.2, 0.35); }, bush: (b) => { b.put('ball', '#4fae57', 0, 0.75, 0, 2, 1.7, 1.7).put('ball', '#6cc765', 0.6, 1.1, 0.3, 1.2).put('ball', '#3f9a5d', -0.6, 0.9, 0.1, 1.3); for (const s of [-1, 1]) b.put('ball', '#fff', s * 0.24, 1, 0.82, 0.34, 0.38, 0.2).put('ball', '#2b2233', s * 0.24 + 0.05, 1, 0.92, 0.16, 0.18, 0.1); for (let i = 0; i < 5; i++) b.put('ball', '#ff5f6d', Math.cos(i * 1.4) * 0.85, 0.6 + (i % 3) * 0.4, 0.55, 0.17); },
-	box: (b) => { b.put('box', '#d9a566', 0, 0.8, 0, 1.7, 1.6, 1.7).put('box', '#ff6f9c', 0, 0.8, 0, 0.3, 1.63, 1.74).put('box', '#ff6f9c', 0, 0.8, 0, 1.74, 1.63, 0.3).put('ball', '#ff8fb4', -0.25, 1.75, 0, 0.55, 0.35, 0.3, 0, 0, 0.4).put('ball', '#ff8fb4', 0.25, 1.75, 0, 0.55, 0.35, 0.3, 0, 0, -0.4); },
-	curtain: (b) => { for (let i = 0; i < 9; i++) b.put('cyl', i % 2 ? '#8a4fd3' : '#6a3fae', (i - 4) * 0.36, 0.95, (i % 2) * 0.1, 0.42, 1.9, 0.3); b.put('cyl', '#ffd23f', 0, 1.95, 0.05, 0.12, 3.6, 0.12, 0, 0, Math.PI / 2); for (let i = 0; i < 4; i++) b.put('ball', '#ffd23f', -1.1 + i * 0.75, 0.6 + (i % 2) * 0.7, 0.24, 0.24, 0.24, 0.1); }, weed: (b) => { for (let i = 0; i < 7; i++) b.put('ring', ['#c9a35e', '#a9854f', '#d9b978'][i % 3], 0, 0.6, 0, 1.1, 0.7, 1.1, i * 0.9, i * 0.5, i * 1.3); },
+	bush: (b) => { b.put('ball', '#4fae57', 0, 0.75, 0, 2, 1.7, 1.7).put('ball', '#6cc765', 0.6, 1.1, 0.3, 1.2).put('ball', '#3f9a5d', -0.6, 0.9, 0.1, 1.3); for (const s of [-1, 1]) b.put('ball', '#fff', s * 0.24, 1, 0.82, 0.34, 0.38, 0.2).put('ball', '#2b2233', s * 0.24 + 0.05, 1, 0.92, 0.16, 0.18, 0.1); for (let i = 0; i < 5; i++) b.put('ball', '#ff5f6d', Math.cos(i * 1.4) * 0.85, 0.6 + (i % 3) * 0.4, 0.55, 0.17); },
+	weed: (b) => { for (let i = 0; i < 7; i++) b.put('ring', ['#c9a35e', '#a9854f', '#d9b978'][i % 3], 0, 0.6, 0, 1.1, 0.7, 1.1, i * 0.9, i * 0.5, i * 1.3); },
 };
-import { THREE } from './kit.js';
-const turn = () => new THREE.Matrix4().makeRotationY(-1.17);
 export function prop(type) { made[type] ??= new Builder(); if (!made[type].geo) { MAKE[type](made[type]); made[type] = { geo: made[type].geometry() }; } const m = new THREE.Mesh(made[type].geo, new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; return m; }

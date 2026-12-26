@@ -14,3 +14,5 @@ export function hash(x, h = 0x811c9dc5) {
 	return mix(h, x | 0);
 }
 function mix(h, v) { for (let i = 0; i < 4; i++) { h = Math.imul(h ^ (v & 255), 0x01000193) >>> 0; v >>= 8; } return h; }
+// The whole part of a square root. The guess is corrected in whole numbers, so every browser agrees.
+export function root(n) { let r = Math.floor(Math.sqrt(n)); while (r * r > n) r--; while ((r + 1) * (r + 1) <= n) r++; return r; }

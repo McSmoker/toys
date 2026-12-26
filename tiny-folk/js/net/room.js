@@ -10,7 +10,7 @@ import { plan } from '../show/plan.js';
 import { DAY_SECONDS } from '../data/numbers.js';
 import { STYLES, STYLE_IDS, BOT_NAMES } from '../data/bots.js';
 
-const PREFIX = 'smallpromises-v1-';
+const PREFIX = 'smallpromises-v2-';
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const int = (x, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : null);
 function loadPeer() {
@@ -110,8 +110,8 @@ export class Room {
 	}
 	fall(m) { // everybody: work out the night
 		if (!this.isHost && this.seals.length) m.splits.forEach((s, i) => { if (m.nons[i] && this.seals[i] && commit(m.day, i, s, m.nons[i]) !== this.seals[i]) this.h.say(`${this.seats[i].name}'s coins do not match what they sealed!`); });
-		const was = this.g, { res, next } = night(this.g, m.splits, m.banners), show = plan(res, was);
-		this.last = { was, res, next, show, msg: m, at: this.now() }; this.g = next; this.phase = 'night'; this.sum = checksum(next);
+		const was = this.g, { res, next, tape } = night(this.g, m.splits, m.banners, true), show = plan(res, tape);
+		this.last = { was, res, next, tape, show, msg: m, at: this.now() }; this.g = next; this.phase = 'night'; this.sum = checksum(next);
 		if (!this.isHost) this.net.send({ t: 'sum', day: m.day, h: this.sum });
 		this.h.night(this.last, 0);
 	}
@@ -207,7 +207,7 @@ export class Room {
 				this.seals = m.seals; this.phase = 'open'; this.locked = this.seats.map(() => true); this.net.send({ t: 'split', s: this.mine.s, non: this.mine.non }); this.h.pub(); return;
 			}
 			case 'night': if (this.g && this.phase !== 'night') this.fall(m); return;
-			case 'late': { this.g = m.g; const at = m.at; const { res, next } = night(m.g, m.night.splits, m.night.banners); this.last = { was: m.g, res, next, show: plan(res, m.g), msg: m.night, at: this.now() - at }; this.g = next; this.sum = checksum(next); this.banners = m.night.banners; this.locked = this.seats.map(() => true); this.phase = 'night'; this.h.night(this.last, at); return; }
+			case 'late': { this.g = m.g; const at = m.at; const { res, next, tape } = night(m.g, m.night.splits, m.night.banners, true); this.last = { was: m.g, res, next, tape, show: plan(res, tape), msg: m.night, at: this.now() - at }; this.g = next; this.sum = checksum(next); this.banners = m.night.banners; this.locked = this.seats.map(() => true); this.phase = 'night'; this.h.night(this.last, at); return; }
 			case 'fix': this.g = m.g; return;
 			case 'end': if (m.g) this.g = m.g; this.phase = 'end'; this.h.end(); return;
 			case 'say': this.h.say(m.m); return;

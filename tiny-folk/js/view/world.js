@@ -14,8 +14,8 @@ export class World {
 	// a table: how many, and which one is mine (mine is in front)
 	table(n, me) { this.clear(); this.n = n; this.me = me; this.angles = Array.from({ length: n }, (_, i) => Math.PI / 2 - ((i - me) / n) * Math.PI * 2); this.stage.build(this.angles); this.v = this.angles.map((a, i) => ({ a, mesh: new THREE.Mesh(), pole: new Pole(this.stage.scene, a, i), hand: i === me ? null : new OtherHand(this.stage.scene, a, i, i + 1), pop: 10, old: [0, 0, 0, 0], made: -9 })); this.toss = new Tossing(this.stage, this.angles[me], me, (n, a, b) => { if (n === 'land') this.cheer[b] = this.t; this.sound.play(n, a, b); }); this.toss.hide(); }
 	state(g, mood, now = this.t || 0) { this.g = g; this.v.forEach((v, i) => { this.stage.scene.remove(v.mesh); if (v.mesh.geometry) v.mesh.geometry.dispose(); v.old = g.old[i]; v.pop = g.pop[i]; v.friends = g.friend[i]; v.foes = g.grudge[i]; v.mood = mood ? Math.sign(mood[i]) : 0; v.mesh = buildVillage(v.a, i, g.old[i], g.pop[i], g.friend[i], g.grudge[i], this.angles); v.made = now; this.stage.scene.add(v.mesh); }); }
-	day(coins) { this.mode = 'day'; this.stage.nightTo = 0; this.show.end(); this.toss.t = this.t; this.toss.day(coins); for (const v of this.v) v.pole.set(-1, 0); this.busy = this.v.map(() => -9); }
-	night(night, seats) { this.mode = 'night'; this.stage.nightTo = 1; this.toss.hide(); this.show.begin(night, seats, this.me, this.angles); }
+	day(coins) { this.wake = this.mode === 'night' && this.show.night ? { t: this.t, at: this.show.left() } : null; this.mode = 'day'; this.stage.nightTo = 0; this.show.end(); this.toss.t = this.t; this.toss.day(coins); for (const v of this.v) { v.pole.set(-1, 0); v.pole.fall = 0; } this.busy = this.v.map(() => -9); }
+	night(night, seats) { this.mode = 'night'; this.stage.nightTo = 1; this.toss.hide(); this.show.begin(night, seats, this.me, this.angles, this.v.map((v) => v.pole)); this.v.forEach((v, i) => v.pole.set(night.res.banners[i], -9)); }
 	ending(winner) { this.mode = 'end'; this.stage.nightTo = 0.35; this.toss.hide(); this.show.end(); this.winner = winner; }
 	banner(i, v) { this.v[i].pole.set(v, this.t); }
 
@@ -33,7 +33,7 @@ export class World {
 			}
 			if (this.mode === 'day' && i === this.me) for (let c = 0; c < 4; c++) { const a = t - this.cheer[c]; if (a >= 0 && a < 1.1 && Math.hypot(u - SPOTS[c][0], w - SPOTS[c][1]) < 3.4) { pose = 'cheer'; mv = 0; face = ['yum', 'angry', 'smug', 'sly'][c]; yaw = facing(v.a) + Math.atan2(SPOTS[c][0] - u, SPOTS[c][1] - w) * 0.4; } }
 			if (this.mode === 'end' && i === this.winner) { pose = 'cheer'; face = 'love'; }
-			const key = i * 100 + k, y0 = this.yaws.get(key) ?? yaw, y = turnTo(y0, yaw, 1 - Math.exp(-9 * this.dt)); this.yaws.set(key, y); const [px, pz] = place(v.a, u, w); this.crowd.add({ x: px, z: pz, yaw: y, look: i, gear, pose, face, hold, t, k: s, move: mv, s: 1.22 });
+			const key = i * 100 + k, y0 = this.yaws.get(key) ?? yaw, y = turnTo(y0, yaw, 1 - Math.exp(-9 * this.dt)); this.yaws.set(key, y); let [px, pz] = place(v.a, u, w); const w0 = this.wake && this.wake.at[i][k], e0 = w0 ? smooth((t - this.wake.t) / 2) : 1; if (e0 < 1) { px = w0[0] + (px - w0[0]) * e0; pz = w0[1] + (pz - w0[1]) * e0; mv = 1.4; pose = 'stand'; } this.crowd.add({ x: px, z: pz, yaw: y, look: i, gear, pose, face, hold, t, k: s, move: mv, s: 1.22 });
 		}
 	}
 	spot(k, i, n) { const a = h01(k, i, n * 7 + 1), b = h01(k, i, n * 7 + 2), r = h01(k, i, n * 7 + 3); return r < 0.45 ? [-8 + a * 16, 3.7 + b * 1.1] : r < 0.85 ? [-8 + a * 16, -2.3 - b * 0.9] : [(a < 0.5 ? -4.4 : 4.4) + b * 0.8, 1 + b]; }
@@ -46,8 +46,8 @@ export class World {
 			if (this.mode === 'day') { const tall = clamp(1.6 / st.cam.aspect, 1, 1.25); st.view(out(47.5 * tall, 17 * tall), out(14.6, -4), 3); }
 			if (this.mode === 'menu') { const w = now * 0.05; st.view(V(Math.cos(w) * 46, 24, Math.sin(w) * 46), V(0, -5, 0), 2); }
 			if (this.mode === 'end') { const w = this.angles[this.winner] + Math.sin(now * 0.15) * 0.25; st.view(V(Math.cos(w) * 41, 13, Math.sin(w) * 41), V(Math.cos(w) * 13, -2.6, Math.sin(w) * 13), 1.6); }
-			if (this.mode === 'night') { this.show.frame(elapsed, now, dt, L); if (elapsed > this.show.show.home) this.show.counts(elapsed).forEach((n, i) => { this.v[i].pop = n; }); }
-			const reveal = this.mode === 'night' && elapsed < this.show.show.home; this.v.forEach((v, i) => { const k = clamp((now - v.made) / 0.7), b = 1 + Math.sin(k * 9) * 0.12 * (1 - k); v.mesh.scale.set(1, b, 1); v.mesh.position.y = 0; v.pole.frame(now); if (!reveal || this.stage.low < 2) this.folk(i, now); if (v.hand) v.hand.frame(now, dt, this.mode === 'day' && !(L.locked && L.locked[i]), now - this.busy[i] < 1.2); });
+			if (this.mode === 'night') { this.show.frame(elapsed, now, dt, L); }
+			const dusk = this.mode === 'night'; this.v.forEach((v, i) => { const k = clamp((now - v.made) / 0.7), b = 1 + Math.sin(k * 9) * 0.12 * (1 - k); v.mesh.scale.set(1, b, 1); v.mesh.position.y = 0; v.pole.frame(now); if (!dusk) this.folk(i, now); if (v.hand) v.hand.frame(now, dt, this.mode === 'day' && !(L.locked && L.locked[i]), now - this.busy[i] < 1.2); });
 			if (this.toss) this.toss.frame(now, dt);
 		}
 		st.frame(now, dt); this.crowd.end(); st.fx.end(now, st.cam); st.draw();

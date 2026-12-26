@@ -42,7 +42,7 @@ export class Stage {
 		for (const t of angles) { b.at(stand(m, Math.cos(t) * 10.5, Math.sin(t) * 10.5, 0, Math.PI / 2 - t)); for (let k = -4; k <= 4; k++) b.put('box', k % 2 ? '#b97f4a' : '#c98f58', 0, 0.42 - Math.abs(k) * Math.abs(k) * 0.018, k * 0.29, 1.8, 0.12, 0.27); for (const s of [-1, 1]) for (const k of [-3, 0, 3]) b.put('cyl', '#8d5c34', s * 0.88, 0.62 - Math.abs(k) * 0.05, k * 0.33, 0.12, 0.6, 0.12); }
 		const free = (x, z, pad = 0) => angles.every((t) => { const v = x * Math.cos(t) + z * Math.sin(t), u = x * Math.sin(t) - z * Math.cos(t); return Math.hypot(u / (10.4 + pad), (v - VILLAGE_R - 0.8) / (8.2 + pad)) > 1 && !(v > 0 && v < VILLAGE_R && Math.abs(u) < 1.6); });
 		for (let i = 0; i < 420; i++) {
-			const r = 8.6 + h01(i, 5) * 34, a = h01(i, 6) * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r; if ((r > 9.3 && r < 12) || r < 8.6 || !free(x, z)) continue;
+			const r = 8.6 + h01(i, 5) * 34, a = h01(i, 6) * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r; if ((r > 9.3 && r < 14) || r < 8.6 || !free(x, z)) continue;
 			b.at(stand(m, x, z, 0, h01(i, 7) * 6, 0.8 + h01(i, 8) * 0.7)); const k = h01(i, 9);
 			if (r < 9.4 || k > 0.62) { const f = ['#ff7fae', '#ffffff', '#ffd23f', '#b98cff'][i % 4]; b.put('cyl', '#4f9a45', 0, 0.12, 0, 0.05, 0.25, 0.05).put('ball', f, 0, 0.3, 0, 0.24, 0.16, 0.24).put('ball', '#ffe27a', 0, 0.36, 0, 0.1); }
 			else if (k > 0.5) b.put('rock', '#b9b4c4', 0, 0.2, 0, 0.9, 0.6, 0.7).put('rock', '#cbc6d4', 0.4, 0.12, 0.2, 0.4);

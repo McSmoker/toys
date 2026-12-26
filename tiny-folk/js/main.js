@@ -9,7 +9,8 @@ import { winners } from './sim/night.js';
 import { VALUES } from './data/values.js';
 import { DAYS } from './data/numbers.js';
 import { STYLES } from './data/bots.js';
-import { TITLE, HINTS, HEAD, TAGS, line } from './data/texts.js';
+import { OPEN } from './data/show.js';
+import { TITLE, HINTS, LIVE, BET, SAVED, why } from './data/texts.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const store = {
@@ -22,7 +23,7 @@ const world = new World(document.getElementById('view'), { low }, sound), labels
 const app = (window.app = { world, sound, room: null, frames: 0 }), dev = ['peer', 'low', 'fast', 'day'].filter((k) => q.has(k)).map((k) => `&${k}=${q.get(k)}`).join('');
 let room = null, hud = {}, hint = 0, toastT = 0, morning = false;
 const icon = (v) => `<i title="${VALUES[v].name}">${VALUES[v].icon}</i>`, name = (i) => esc(room.seats[i]?.name || '?');
-const fillIn = (t, d, f) => t.replace('{a}', f(d.a)).replace('{b}', f(d.b));
+const tag = (i) => `<b class="p${i}">${name(i)}</b>`;
 addEventListener('pointerdown', () => sound.wake()); addEventListener('keydown', () => sound.wake());
 
 // ------------------------------------------------ small pieces
@@ -99,8 +100,12 @@ function hints(force) {
 	if (!force) { const n = world.toss.left === 0 ? (room.banners[room.me] >= 0 ? 3 : 2) : world.toss.left <= 6 ? 1 : 0; if (n <= hint) return; hint = n; }
 	hud.hint.innerHTML = `${HINTS[hint]} <small style="opacity:.6">${hint + 1}/${HINTS.length}</small>`;
 }
-const tags = (d) => { const t = [d.bet && TAGS.bet, d.gr && TAGS.gr, d.help && TAGS.help].filter(Boolean); return t.length ? `<small>${t.join(' · ')}</small>` : ''; };
-const report = (l) => l.meets.slice().reverse().map((m) => `<div class="m">${m.res.slice().reverse().map((d) => `${fillIn(HEAD[d.k], d, (i) => `<b class="p${i}">${name(i)}</b>`)}<br>${line(d)}${tags(d)}`).join('<br>')}${m.made ? '<small>💛 friends today: raids on them are weaker, and a coin each</small>' : ''}</div>`).join('');
+// Why a people changed: the biggest reasons first.
+const reasons = (l, i, most = 9) => l.deeds.filter((d) => d.to === i || d.from === i).sort((p, q) => q.n - p.n).slice(0, most).map((d) => why(d, i, tag)), signed = (d) => (d < 0 ? '−' : '+') + Math.abs(d);
+function report(l) {
+	const order = l.after.map((x, i) => [x - l.before[i], i]).sort((p, q) => q[0] - p[0] || p[1] - q[1]), pals = l.friends[Math.max(0, room.me)].map((f, i) => (f ? tag(i) : '')).filter(Boolean).join(' and ');
+	return order.map(([d, i]) => `<div class="m">${tag(i)} ${l.before[i]} → ${l.after[i]} <b class="${d < 0 ? 'down' : 'up'}">${signed(d)}</b><br>${[...reasons(l, i), l.saved[i] ? SAVED(l.saved[i]) : ''].filter(Boolean).join('<br>') || 'A quiet night.'}</div>`).join('') + l.bets.map((b) => `<div class="m">${BET(tag(b.a), tag(b.b), b.n)}</div>`).join('') + (pals ? `<div class="m">💛 You and ${pals} are friends today: your gates are open to each other tonight, and a coin for each.</div>` : '');
+}
 function pub() {
 	if (!room.g || !hud.lock || (room.phase !== 'day' && room.phase !== 'open')) return;
 	const me = room.me, locked = room.locked[me], mine = room.banners[me], left = world.toss.left;
@@ -123,13 +128,13 @@ function pub() {
 function night(n) {
 	if (table() || world.g !== n.was) world.state(n.was);
 	world.night(n, room.seats); sound.night = true; morning = false;
-	hud = { top: el('div', 'top'), title: el('div', 'title'), sub: el('div', 'sub'), line: el('div', 'line') }; hud.line.hidden = true; hud.top.append(hud.title, hud.sub);
-	const c = el('div', 'lock'), b = el('button', '', 'Skip ahead', () => { room.skip(); b.disabled = true; b.textContent = 'Waiting for the others'; }); b.style.fontSize = '.85rem'; c.append(b); show(hud.top, hud.line, c);
+	hud = { top: el('div', 'top'), title: el('div', 'title'), live: el('div', 'live') }; hud.live.hidden = true; hud.top.append(hud.title, hud.live);
+	const c = el('div', 'lock'), b = el('button', '', 'Skip ahead', () => { room.skip(); b.disabled = true; b.textContent = 'Waiting for the others'; }); b.style.fontSize = '.85rem'; c.append(b); show(hud.top, c);
 }
 Object.assign(labels, {
-	name: (i) => name(i), icon, head: (d, f) => fillIn(HEAD[d.k], d, f),
-	title(a, b = '') { if (hud.a !== a) hud.title.innerHTML = hud.a = a; if (hud.b !== b) hud.sub.innerHTML = hud.b = b; },
-	line(d) { hud.said = labels.n; if (hud.d !== d) { hud.d = d; hud.line.innerHTML = line(d) + tags(d); hud.line.hidden = false; } },
+	name: (i) => name(i), icon,
+	title(a) { if (hud.a !== a) hud.title.innerHTML = hud.a = a; },
+	live(l) { hud.said = labels.n; if (hud.l === l) return; hud.l = l; const list = LIVE[l.k === 'robbed' && l.c === l.a ? 'back' : l.k]; hud.live.className = `live ${l.k}`; hud.live.innerHTML = list[Math.floor(l.t * 10) % list.length].replace(/\{([ab])\}/g, (_, k) => tag(l[k])); hud.live.hidden = false; hud.title.hidden = true; }, // one or the other, never both
 });
 
 // ------------------------------------------------ the end
@@ -167,19 +172,24 @@ function dayLabels(g, ms) {
 	});
 	const s = world.toss.split; VALUES.forEach((v, k) => { world.spotLabel(k, pt); labels.put('s' + k, `spot ${world.toss.target === k ? 'on' : ''}`, pt.x, pt.y, `<div class="k"><i>${v.icon}</i><span>${v.name}</span><u>${s[k]}</u></div>`); });
 }
-function homeLabels(at) {
-	const c = world.show.counts(at), top = Math.max(...c), done = world.show.settled(at), bonus = room.last.res.bonus;
-	world.v.forEach((v, i) => { world.label(i, pt, 5); const d = c[i] - room.last.was.pop[i]; if (pt.ok) labels.put('v' + i, `vil p${i}`, pt.x, Math.max(100, pt.y), `<div class="n">${c[i] === top && done ? '👑 ' : ''}${name(i)}<u>${c[i]}</u></div><div class="m">${d ? `<span>${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}${done && bonus[i] && room.last.next.day <= DAYS ? `<span>+${bonus[i]} 🪙 tomorrow</span>` : ''}</div>`); });
+function nightLabels(at) {
+	const W = world.show, N = room.last, res = N.res, c = W.counts(at), top = Math.max(...c), done = W.settled(at);
+	world.v.forEach((v, i) => {
+		world.label(i, pt, i === room.me ? 3.6 : 5.2); if (!pt.ok) return; const b = res.banners[i], [ago, way] = W.changed(i, at), lines = done ? reasons(res, i, 4) : [];
+		const jobs = at > OPEN.snap && !done ? res.splits[i].map((n, k) => (n ? icon(k) + n : '')).filter(Boolean).join(' ') : '', word = at > 7.5 || b < 0 ? '' : at < OPEN.snap ? `<div class="word">promised ${icon(b)}</div>` : `<div class="word ${res.kept[i] ? 'good' : 'bad'}">promised ${icon(b)}${res.kept[i] ? ', kept it' : ': BROKEN'}</div>`;
+		const x = Math.min(world.stage.w - 100, Math.max(100, pt.x)), y = Math.min(world.stage.h - (done ? 75 : 40), Math.max(done ? 150 : 88, pt.y)), more = done && res.bonus[i] && N.next.day <= DAYS ? `<span>+${res.bonus[i]} 🪙</span>` : '';
+		labels.put('v' + i, `vil p${i}`, x, y, `<div class="n ${ago < 0.5 ? (way > 0 ? 'up' : 'down') : ''}">${c[i] === top && done ? '👑 ' : ''}${name(i)}<u>${c[i]}</u></div>${word}<div class="m">${jobs ? `<span>${jobs}</span>` : ''}${done ? `<span>${signed(c[i] - N.was.pop[i])} ${Math.abs(c[i] - N.was.pop[i]) === 1 ? "person" : "people"}</span>${more}` : ''}</div>${lines.length ? `<div class="why">${lines.map((l) => `<span>${l}</span>`).join('')}</div>` : ''}`);
+	});
 }
 function frame(ms) {
 	requestAnimationFrame(frame); if (app.paused) return;
 	const now = ms / 1000, dark = world.mode === 'night' && room?.last, at = dark ? Math.max(0, ((ms - room.last.at) / 1000) * room.fast) : 0; labels.begin(); labels.locked = room?.locked;
-	if (dark && !morning && at > room.last.show.home + 6.8) { morning = true; world.state(room.last.next, room.last.res.after.map((x, i) => x - room.last.res.before[i]), now); }
+	if (dark && !morning && at > room.last.show.home + 0.8) { morning = true; world.state(room.last.next, room.last.res.after.map((x, i) => x - room.last.res.before[i]), now); }
 	try {
 		world.frame(now, at, labels);
-		if (room?.g && world.mode === 'day') dayLabels(room.g, ms); else if (dark && at > room.last.show.home) homeLabels(at);
+		if (room?.g && world.mode === 'day') dayLabels(room.g, ms); else if (dark) nightLabels(at);
 	} catch (e) { if (!app.err) { app.err = e; console.error(e.stack || e); } }
-	if (dark && hud.line && hud.said !== labels.n) { hud.line.hidden = true; hud.d = null; }
+	if (dark && hud.live && hud.said !== labels.n) { hud.live.hidden = true; hud.title.hidden = false; hud.l = null; }
 	labels.end(); app.frames++;
 }
 menu(); requestAnimationFrame(frame);

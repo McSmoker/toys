@@ -1,11 +1,22 @@
 // Computer players. They get the public state (past nights, friends, grudges) and today's banners, never anybody's coins.
 import { STYLES, LIES, LIED } from '../data/bots.js';
 import { F, S, T } from '../data/values.js';
-import { strength, gain, helped, kept } from './night.js';
+import { LEARNED } from '../data/learned.js';
+import { PAIRS } from '../data/pairs.js';
+import { FLOOR } from '../data/numbers.js';
+import { kept } from './night.js';
 import { rnd, pick } from './math.js';
 
+// Every way to split 10 coins, and how each does against each other one when two peoples meet: worked out once, only looked up here.
+export const SPLITS = []; const AT = new Int16Array(11 * 121).fill(-1);
+for (let a = 0; a < 11; a++) for (let b = 0; a + b < 11; b++) for (let c = 0; a + b + c < 11; c++) { AT[(a * 11 + b) * 11 + c] = SPLITS.length; SPLITS.push([a, b, c, 10 - a - b - c]); }
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', HALF = 31, M = SPLITS.length, GRID = new Int8Array(M * M);
+for (let a = 0, k = 0; a < M; a++) for (let b = a + 1; b < M && k < PAIRS.length; b++, k++) { const v = LETTERS.indexOf(PAIRS[k]) - HALF; GRID[a * M + b] = v; GRID[b * M + a] = -v; }
+export function index(s) { // more or fewer than 10 coins: the biggest pile makes up for it
+	let m = 0; for (let v = 1; v < 4; v++) if (s[v] > s[m]) m = v; const d = 10 - s[0] - s[1] - s[2] - s[3], f = (v) => s[v] + (v === m ? d : 0), k = f(0) < 0 || f(1) < 0 || f(2) < 0 ? -1 : AT[(f(0) * 11 + f(1)) * 11 + f(2)]; return k === undefined || k < 0 ? 0 : k;
+}
 // A split with v as its biggest pile. Mostly one or two values, like people do it.
-function lean(r, v, coins) {
+export function lean(r, v, coins) {
 	const out = [0, 0, 0, 0], main = Math.min(coins, 5 + rnd(r, 6));
 	out[v] = main;
 	let left = coins - main;
@@ -15,44 +26,64 @@ function lean(r, v, coins) {
 	out[(w + 1 + rnd(r, 3)) & 3] += left;
 	return out;
 }
-// 0..70: how far to believe j's banners. Starts from the style's own guess, then goes by what j really did.
+// A bit of everything, v a little ahead.
+export function mixed(r, v, coins) { const out = [1, 1, 1, 1]; out[v] = 3; for (let left = coins - 6; left > 0; left--) out[rnd(r, 4)]++; for (let w = 0; w < 4; w++) if (out[w] > out[v]) { const c = out[w]; out[w] = out[v]; out[v] = c; } return out; }
+// 0..75: how far to believe j's banners. Starts from the style's own guess, then goes by what j really did.
 const reliable = (g, j, base) => {
 	let yes = base, all = 100;
 	for (const l of g.log) if (l.banners[j] >= 0) { yes += l.kept[j] ? 60 : 0; all += l.kept[j] ? 60 : 160; }
-	return Math.min(70, Math.floor((yes * 100) / all));
+	return Math.min(75, Math.floor((yes * 100) / all));
 };
 function guess(g, j, banner, style, r) {
 	const c = g.coins[j], roll = rnd(r, 100);
-	if (banner >= 0 && roll < 80) {
+	if (banner >= 0 && roll < 88) {
 		if (rnd(r, 100) < reliable(g, j, style.trust)) return lean(r, banner, c);
 		// It is a lie, then. What did j do the last times a banner of theirs was one?
 		const was = g.log.filter((l) => l.banners[j] >= 0 && !l.kept[j]);
 		if (was.length && rnd(r, 100) < 60) { const s = was[rnd(r, was.length)].splits[j], v = s.indexOf(Math.max(...s)); if (v !== banner) return lean(r, v, c); }
 		return lean(r, LIED[banner][rnd(r, 4)], c);
 	}
-	if (g.log.length && roll < 92) { // habits: some earlier night again, the latest most often
+	if (g.log.length && roll < 95) { // habits: some earlier night again, the latest most often
 		const s = g.log[rnd(r, 2) ? g.log.length - 1 : rnd(r, g.log.length)].splits[j].slice();
 		s[s.indexOf(Math.max(...s))] += c - (s[0] + s[1] + s[2] + s[3]);
 		if (s[0] >= 0 && s[1] >= 0 && s[2] >= 0 && s[3] >= 0) return s;
 	}
-	return lean(r, rnd(r, 4), c);
+	return roll % 4 ? lean(r, rnd(r, 4), c) : mixed(r, rnd(r, 4), c);
+}
+// What the table of learned weights looks at: my jobs, the others' jobs, and each of mine against each of theirs. Small whole
+// numbers. splits holds everybody's coins: real ones when learning, guessed ones when playing.
+const cut = (a, b) => (a < b ? a : b);
+export function features(g, me, splits, x = []) {
+	const n = g.n, p = splits[me], o = [0, 0, 0, 0], far = n - 1; let k = 0, pals = 0, palF = 0, foeS = 0, mine = 0, spare = 0, big = 0;
+	for (let j = 0; j < n; j++) if (j !== me) { const q = splits[j]; for (let v = 0; v < 4; v++) o[v] += q[v]; if (g.friend[me][j]) { pals++; palF += q[S] + q[T]; } if (g.grudge[j][me]) foeS += q[S] + q[T]; if (g.grudge[me][j]) mine += q[S] + q[T]; spare += g.pop[j] - FLOOR; if (g.pop[j] > big) big = g.pop[j]; }
+	const mi = index(p) * M; let duel = 0, low = 99; for (let j = 0; j < n; j++) if (j !== me) { const v = GRID[mi + index(splits[j])]; duel += v; if (v < low) low = v; } x[k++] = duel; x[k++] = low;
+	x[k++] = 1; const own = g.pop[me] - FLOOR, lead = g.pop[me] > big ? 1 : 0;
+	for (let v = 0; v < 4; v++) { x[k++] = p[v]; x[k++] = o[v]; x[k++] = p[v] * p[v]; x[k++] = p[v] > 0 ? 1 : 0; for (let w = 0; w < 4; w++) { x[k++] = p[v] * o[w]; x[k++] = cut(p[v] * far, o[w]); } }
+	for (let v = 0; v < 4; v++) for (let w = v; w < 4; w++) { x[k++] = o[v] * o[w]; if (w > v) { x[k++] = p[v] * p[w]; x[k++] = cut(o[v], o[w]); } }
+	for (let v = 0; v < 4; v++) for (let w = 0; w < 4; w++) if (v !== w) { let m = 0; for (let j = 0; j < n; j++) if (j !== me) m += cut(p[v], splits[j][w]); x[k++] = m; }
+	x[k++] = own; x[k++] = spare; x[k++] = own * o[S]; x[k++] = own * o[T]; x[k++] = cut(own, o[S]); x[k++] = cut(own, o[T]); x[k++] = spare * p[S]; x[k++] = spare * p[T]; x[k++] = cut(spare, p[S]); x[k++] = cut(spare, p[T]); x[k++] = lead * o[T]; x[k++] = lead * o[S];
+	x[k++] = pals; x[k++] = palF; x[k++] = pals * p[S]; x[k++] = pals * p[F]; x[k++] = pals * p[T]; x[k++] = foeS; x[k++] = mine;
+	return x;
+}
+const buf = [];
+function expect(g, me, splits) { const w = LEARNED[g.n], x = features(g, me, splits, buf); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * x[i]; return s; }
+// The split that does best, looked up, in a few guessed worlds.
+function reply(worlds, me, promise, coins) {
+	const them = worlds.flatMap((w) => w.filter((s, j) => j !== me).map(index)); let best = 0, top = -1e9;
+	for (let a = 0; a < M; a++) { const s = SPLITS[a]; if (promise >= 0 && !kept(promise, s)) continue; let u = 0; for (const b of them) u += GRID[a * M + b]; if (u > top) { top = u; best = a; } }
+	const s = SPLITS[best].slice(); s[s.indexOf(Math.max(...s))] += coins - 10; return s.some((c) => c < 0) ? lean({ rng: 1 }, Math.max(0, promise), coins) : s;
 }
 // Looks at many splits against many guesses and takes the best one. promise: a banner it wants to keep, or -1.
 function plan(g, me, banners, style, r, promise) {
-	const n = g.n, best = [], o = [0, 0], worlds = [], others = [];
-	for (let j = 0; j < n; j++) if (j !== me) others.push(j);
-	for (let k = 0; k < 14; k++) worlds.push(others.map((j) => strength(guess(g, j, banners[j], style, r), g.old[j])));
-	const lead = Math.max(...others.map((j) => g.pop[j]));
-	const helpMe = others.map((j) => helped(g, me, j)), helpThem = others.map((j) => helped(g, j, me));
-	for (let k = 0; k < 28; k++) {
-		const split = lean(r, promise >= 0 ? promise : k & 3, g.coins[me]), p = strength(split, g.old[me]);
-		let u = 0;
-		for (const w of worlds) for (let q = 0; q < others.length; q++) {
-			const j = others[q], [a, b] = gain(p, w[q], g.friend[me][j], g.grudge[me][j], g.grudge[j][me], helpMe[q], helpThem[q], o);
-			// its own people count most; what others win counts against it, the leader's a little more
-			u += a * 6 - Math.floor((b * (g.pop[j] === lead ? 8 : 4)) / others.length) - (g.grudge[me][j] ? b * style.spite : 0);
+	const n = g.n, best = [], worlds = [];
+	for (let k = 0; k < 10; k++) worlds.push(g.coins.map((_, j) => (j === me ? null : guess(g, j, banners[j], style, r))));
+	for (let k = 0; k < 32; k++) {
+		const v = promise >= 0 ? promise : k & 3, split = k >= 28 ? reply(worlds.slice((k - 28) * 2, (k - 28) * 2 + 4), me, promise, g.coins[me]) : k % 7 > 4 ? mixed(r, v, g.coins[me]) : lean(r, v, g.coins[me]); let u = 0;
+		for (const w of worlds) {
+			w[me] = split; u += expect(g, me, w);
+			if (style.spite) for (let j = 0; j < n; j++) if (g.grudge[me][j]) u += style.spite * 25 * (split[S] + split[T]); // and it should hurt the right people
 		}
-		u += style.feast * split[F] * 3;
+		u += style.feast * split[F] * 600;
 		best.push([u, k, split]);
 	}
 	best.sort((x, y) => y[0] - x[0] || x[1] - y[1]);

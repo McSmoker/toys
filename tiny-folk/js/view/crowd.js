@@ -59,11 +59,7 @@ export function pose(name, t, k, move, gear) {
 		case 'guard': p.al = p.ar = 0.7; p.tilt = -0.08; p.hr = sin(t * 1.3 + f) * 0.12; break;
 		case 'push': p.al = p.ar = 1.55; p.tilt = 0.3; p.leg = 0.5; break;
 		case 'carry': p.al = p.ar = 2.85; p.out = 0.2; break;
-		case 'climb': p.al = 2.4 + sin(w * 1.3) * 0.6; p.ar = 2.4 - sin(w * 1.3) * 0.6; p.leg = sin(w * 1.3) * 0.7; break;
-		case 'tumble': p.spin = t * 12 + f; p.y = 0.5; p.al = p.ar = 2.2; p.out = 1.2; p.leg = 0.8; break;
-		case 'float': p.tilt = 0.9; p.al = p.ar = 1.7; p.y = 0.15 + sin(t * 4 + f) * 0.08; p.leg = sin(t * 5) * 0.3; p.nod = -0.6; break;
 		case 'shy': p.hr = 0.35; p.al = p.ar = 1.3; p.roll = sin(t * 2.5) * 0.12; break;
-		case 'stare': p.tilt = 0.28; p.nod = -0.25; p.y = sin(t * 40) * 0.006; p.al = p.ar = -0.3; break;
 		case 'hop': p.y = abs(sin(t * 8 + f)) * 0.3; p.al = p.ar = 1.8; break;
 	}
 	return p;
@@ -76,6 +72,7 @@ export class Crowd {
 		const W = '#ffffff', part = (name, f, cap = CAP, mat) => { const b = new Builder(); f(b); const g = b.geometry(), m = new THREE.InstancedMesh(g, mat || new THREE.MeshLambertMaterial({ vertexColors: true }), cap); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false; m.count = 0; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.parts[name] = m; this.group.add(m); return m; };
 		part('body', (b) => b.put('ball', W, 0, 0.42, 0, 0.62, 0.7, 0.56).put('cyl', '#e9e4ea', 0, 0.36, 0, 0.6, 0.07, 0.55));
 		part('head', (b) => b.put('ball', W, 0, 0, 0, 0.8, 0.74, 0.74)); part('arm', (b) => b.put('ball', W, 0, -0.14, 0, 0.17, 0.36, 0.17), CAP * 2); part('foot', (b) => b.put('ball', W, 0, 0.0, 0.05, 0.22, 0.17, 0.32), CAP * 2);
+		part('spot', (b) => b.put('cyl', W, 0, 0.05, 0, 1.15, 0.05, 1.15), CAP, new THREE.MeshBasicMaterial()).castShadow = false; part('band', (b) => b.put('cyl', W, 0, 0.27, -0.04, 0.93, 0.13, 0.86)); // whose they are, seen from above
 		// what sets each people apart, at the head
 		part('top0', (b) => { for (const s of [-1, 1]) b.put('ball', W, s * 0.3, 0.32, -0.02, 0.17, 0.62, 0.13, 0, 0, -s * 0.5).put('ball', '#ffd9e4', s * 0.3, 0.32, 0.05, 0.09, 0.42, 0.06, 0, 0, -s * 0.5); });
 		part('top1', (b) => { b.put('cyl', '#3d9b4f', 0, 0.45, 0, 0.05, 0.25, 0.05).put('ball', '#5bd06a', -0.15, 0.6, 0, 0.32, 0.1, 0.18, 0, 0, -0.45).put('ball', '#5bd06a', 0.15, 0.6, 0, 0.32, 0.1, 0.18, 0, 0, 0.45); });
@@ -90,7 +87,7 @@ export class Crowd {
 		// things to hold; the hand is at 0
 		const it = (n, f) => part('i_' + n, f, 120);
 		it('spear', (b) => b.put('cyl', '#9a6b3f', 0, 0.2, 0, 0.06, 1.3, 0.06).put('cone', '#dfe5ee', 0, 0.98, 0, 0.18, 0.32, 0.1)); it('mug', (b) => b.put('cyl', '#b9773a', 0, 0.06, 0.06, 0.2, 0.24, 0.2).put('ball', '#fff', 0, 0.2, 0.06, 0.24, 0.14, 0.24)); it('lantern', (b) => b.put('cyl', '#4a3a5e', 0, -0.05, 0.05, 0.03, 0.2, 0.03).put('ball', '#ffd95e', 0, -0.24, 0.05, 0.24, 0.26, 0.24).put('cyl', '#4a3a5e', 0, -0.1, 0.05, 0.2, 0.05, 0.2));
-		it('sack', (b) => b.put('ball', '#c8a36a', 0, -0.05, -0.2, 0.55, 0.6, 0.5).put('cone', '#a9854f', 0, 0.28, -0.14, 0.24, 0.2, 0.24, Math.PI)); it('flower', (b) => { b.put('cyl', '#3d9b4f', 0, 0.15, 0.05, 0.04, 0.4, 0.04).put('ball', '#ffd23f', 0, 0.38, 0.05, 0.15); for (let i = 0; i < 5; i++) b.put('ball', '#ff6fa8', cos(i * 1.257) * 0.13, 0.38 + sin(i * 1.257) * 0.13, 0.05, 0.15, 0.15, 0.08); }); it('brick', (b) => b.put('box', '#8b97a8', 0, 0, 0.12, 0.34, 0.22, 0.24));
+		it('flower', (b) => { b.put('cyl', '#3d9b4f', 0, 0.15, 0.05, 0.04, 0.4, 0.04).put('ball', '#ffd23f', 0, 0.38, 0.05, 0.15); for (let i = 0; i < 5; i++) b.put('ball', '#ff6fa8', cos(i * 1.257) * 0.13, 0.38 + sin(i * 1.257) * 0.13, 0.05, 0.15, 0.15, 0.08); }); it('brick', (b) => b.put('box', '#8b97a8', 0, 0, 0.12, 0.34, 0.22, 0.24));
 		// faces
 		const tex = picture(512, 512, drawFaces), g = new THREE.SphereGeometry(0.4, 12, 10, PI / 2 - 0.98, 1.96, PI / 2 - 0.86, 1.7).scale(1.01, 0.94, 0.95); this.cell = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 2), 2); g.setAttribute('aCell', this.cell);
 		const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -104,11 +101,11 @@ export class Crowd {
 	add(o) {
 		const p = pose(o.pose, o.t, o.k, o.move || 0, o.gear), c = this.cols[o.look], s = (o.s ?? 1) * (0.94 + 0.12 * o.k); if (s < 0.02 || this.face.count >= CAP) return;
 		stand(B, o.x, o.z, (o.h || 0) + p.y * s, o.yaw || 0, s); if (p.spin) { B.multiply(T.makeTranslation(0, 0.6, 0)).multiply(X.makeRotationX(p.spin)).multiply(T.makeTranslation(0, -0.6, 0)); }
-		if (p.roll) B.multiply(X.makeRotationZ(p.roll)); if (p.tilt) B.multiply(X.makeRotationX(p.tilt));
+		if (o.spot && !(o.h > 1)) { stand(A, o.x, o.z, 0, 0, s); this.part('spot', A, c.body); } if (p.roll) B.multiply(X.makeRotationZ(p.roll)); if (p.tilt) B.multiply(X.makeRotationX(p.tilt));
 		const wide = 1 / Math.sqrt(p.sq); B.multiply(X.makeScale(wide, p.sq, wide));
 		this.part('body', B, c.body); if (o.gear >= 0) this.part(['apron', 'plate', 'vest', 'cloak'][o.gear], B, this.white);
 		H.copy(B).multiply(X.makeTranslation(0, 1.0, 0.02)); if (p.nod) H.multiply(X.makeRotationX(p.nod)); if (p.hr) H.multiply(X.makeRotationZ(p.hr));
-		this.part('head', H, c.skin); this.part('top' + o.look, H, o.look === 1 ? this.white : c.body); if (o.gear >= 0) this.part('hat' + o.gear, H, this.white);
+		this.part('head', H, c.skin); this.part('top' + o.look, H, o.look === 1 ? this.white : c.body); if (o.gear >= 0) { this.part('hat' + o.gear, H, this.white); if (o.spot) this.part('band', H, c.body); }
 		const f = this.face, i = f.count++; f.setMatrixAt(i, H); let q = FACES.indexOf(o.face || 'flat'); if (q < 0) q = 0; this.cell.setXY(i, q % 4, 3 - Math.floor(q / 4));
 		for (const sd of [-1, 1]) {
 			A.copy(B).multiply(X.makeTranslation(sd * 0.29, 0.62, 0)).multiply(X.makeRotationZ(sd * p.out * (abs(p.al) > 1.8 ? -1 : 1) * (abs(p.al) > 1.8 ? -1 : 1))).multiply(X.makeRotationX(-(sd < 0 ? p.al : p.ar))); this.part('arm', A, c.skin);
