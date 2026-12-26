@@ -5,12 +5,12 @@ import { World } from './view/world.js';
 import { Audio } from './audio/audio.js';
 import { el, esc, Labels } from './ui/dom.js';
 import { story } from './sim/story.js';
-import { winners } from './sim/night.js';
-import { VALUES } from './data/values.js';
-import { DAYS } from './data/numbers.js';
+import { winners, extra } from './sim/night.js';
+import { VALUES, S, T as T_ } from './data/values.js';
+import { DAYS, COINS, BONUS_KEPT } from './data/numbers.js';
 import { STYLES } from './data/bots.js';
-import { OPEN } from './data/show.js';
-import { TITLE, HINTS, LIVE, BET, SAVED, why } from './data/texts.js';
+import { OPEN, PURSE } from './data/show.js';
+import { TITLE, HINTS, LIVE, BET, SAVED, PURSE_WORDS, KEEP, VOWS, ALONE, CLOCK, why } from './data/texts.js';
 
 const q = new URLSearchParams(location.search), ui = document.getElementById('ui');
 const store = {
@@ -89,33 +89,39 @@ function day() {
 	const g = room.g, fresh = table(), last = g.log.at(-1);
 	if (fresh || !morning) world.state(g, last && last.after.map((x, i) => x - last.before[i]));
 	morning = false; sound.night = false; world.day(g.coins[room.me]); hint = 0; tick = -1;
-	hud = { top: el('div', 'top'), clock: el('div', 'clock'), hint: el('div', 'hint'), banner: el('div', 'panel banner'), lock: el('div', 'lock'), news: el('div', 'news') };
+	hud = { top: el('div', 'top'), clock: el('div', 'clock'), hint: el('div', 'hint'), banner: el('div', 'panel banner'), lock: el('div', 'lock'), news: el('div', 'news'), vows: el('div', 'vows') };
 	hud.top.append(hud.clock);
 	if (g.day === 1) { hud.tip = hud.hint; hud.hint.title = 'Next hint'; hud.hint.onclick = () => { hint = (hint + 1) % HINTS.length; hints(true); }; hints(true); }
 	if (last) { const pan = el('div', 'panel'); pan.hidden = true; pan.innerHTML = report(last); hud.news.append(el('button', '', '📜 What happened last night', () => { pan.hidden = !pan.hidden; }), pan); }
 	world.toss.change = (thrown) => { if (thrown) room.busy(); pub(); if (g.day === 1) hints(); };
-	show(hud.top, hud.banner, hud.lock, hud.news, hud.tip); pub(); if (room.locked[room.me]) world.toss.stop();
+	show(hud.top, hud.banner, hud.lock, hud.news, hud.vows, hud.tip); pub(); if (room.locked[room.me]) world.toss.stop();
 }
 function hints(force) {
-	if (!force) { const n = world.toss.left === 0 ? (room.banners[room.me] >= 0 ? 3 : 2) : world.toss.left <= 6 ? 1 : 0; if (n <= hint) return; hint = n; }
+	if (!force) { const n = world.toss.left === 0 ? (room.banners[room.me] >= 0 ? 4 : 3) : world.toss.left <= 3 ? 2 : world.toss.left <= 6 ? 1 : 0; if (n <= hint) return; hint = n; }
 	hud.hint.innerHTML = `${HINTS[hint]} <small style="opacity:.6">${hint + 1}/${HINTS.length}</small>`;
 }
 // Why a people changed: the biggest reasons first.
 const reasons = (l, i, most = 9) => l.deeds.filter((d) => d.to === i || d.from === i).sort((p, q) => q.n - p.n).slice(0, most).map((d) => why(d, i, tag)), signed = (d) => (d < 0 ? '−' : '+') + Math.abs(d);
 function report(l) {
 	const order = l.after.map((x, i) => [x - l.before[i], i]).sort((p, q) => q[0] - p[0] || p[1] - q[1]), pals = l.friends[Math.max(0, room.me)].map((f, i) => (f ? tag(i) : '')).filter(Boolean).join(' and ');
-	return order.map(([d, i]) => `<div class="m">${tag(i)} ${l.before[i]} → ${l.after[i]} <b class="${d < 0 ? 'down' : 'up'}">${signed(d)}</b><br>${[...reasons(l, i), l.saved[i] ? SAVED(l.saved[i]) : ''].filter(Boolean).join('<br>') || 'A quiet night.'}</div>`).join('') + l.bets.map((b) => `<div class="m">${BET(tag(b.a), tag(b.b), b.n)}</div>`).join('') + (pals ? `<div class="m">💛 You and ${pals} are friends today: your gates are open to each other tonight, and a coin for each.</div>` : '');
+	return order.map(([d, i]) => `<div class="m">${tag(i)} ${l.before[i]} → ${l.after[i]} <b class="${d < 0 ? 'down' : 'up'}">${signed(d)}</b><br>${[...reasons(l, i), l.saved[i] ? SAVED(l.saved[i]) : ''].filter(Boolean).join('<br>') || 'A quiet night.'}</div>`).join('') + l.bets.map((b) => `<div class="m">${BET(tag(b.a), tag(b.b), b.n)}</div>`).join('') + (pals ? `<div class="m">💛 You and ${pals} are friends today: your gates are open to each other tonight, and you each got an extra coin.</div>` : '');
+}
+// Everybody's banner in one list. At night it also says who meant it (kept: one for each people, once the coins are open).
+function vows(banners, none, kept) {
+	const h = `<h3>${VOWS.title}</h3>` + banners.map((b, i) => `<div class="p${i} ${kept && b >= 0 ? (kept[i] ? 'good' : 'bad') : ''}">${tag(i)}<span>${b >= 0 ? `${icon(b)} ${VALUES[b].name}` : `<small>${none(i)}</small>`}${kept && b >= 0 ? ` <em>${kept[i] ? VOWS.kept : VOWS.broken}</em>` : ''}</span></div>`).join('');
+	if (hud.v1 !== h) { hud.v1 = h; hud.vows.innerHTML = h; }
 }
 function pub() {
 	if (!room.g || !hud.lock || (room.phase !== 'day' && room.phase !== 'open')) return;
-	const me = room.me, locked = room.locked[me], mine = room.banners[me], left = world.toss.left;
+	const me = room.me, locked = room.locked[me], mine = room.banners[me], left = world.toss.left, keep = el('small', '', KEEP(room.g.day < DAYS ? BONUS_KEPT[room.g.n] : 0));
 	room.banners.forEach((b, i) => { if (world.v[i].pole.v !== b) { world.banner(i, b); if (b >= 0) sound.play('banner'); } });
+	vows(room.banners, (i) => (room.locked[i] ? VOWS.none : VOWS.wait));
 	const k1 = `${mine}|${locked}`;
 	if (hud.k1 !== k1) {
 		hud.k1 = k1; hud.banner.replaceChildren();
-		if (mine >= 0) hud.banner.append(el('div', 'up', `You promised ${icon(mine)} ${VALUES[mine].name}`)); else if (locked) hud.banner.append(el('div', 'up', 'No banner today'));
+		if (mine >= 0) hud.banner.append(el('div', 'up', `You promised ${icon(mine)} ${VALUES[mine].name}`), keep); else if (locked) hud.banner.append(el('div', 'up', 'No banner today'));
 		else {
-			const r = el('div', 'row'); hud.banner.append(el('h3', '', 'Raise a banner (lying is allowed)'), r);
+			const r = el('div', 'row'); hud.banner.append(el('h3', '', 'Raise a banner (lying is allowed)'), r, keep);
 			VALUES.forEach((v, i) => { const b = el('button', '', v.icon, () => { room.raise(i); if (room.g.day === 1) hints(); }); b.style.setProperty('--v', v.color); b.title = b.ariaLabel = 'Promise ' + v.name; r.append(b); });
 		}
 	}
@@ -128,8 +134,8 @@ function pub() {
 function night(n) {
 	if (table() || world.g !== n.was) world.state(n.was);
 	world.night(n, room.seats); sound.night = true; morning = false;
-	hud = { top: el('div', 'top'), title: el('div', 'title'), live: el('div', 'live') }; hud.live.hidden = true; hud.top.append(hud.title, hud.live);
-	const c = el('div', 'lock'), b = el('button', '', 'Skip ahead', () => { room.skip(); b.disabled = true; b.textContent = 'Waiting for the others'; }); b.style.fontSize = '.85rem'; c.append(b); show(hud.top, c);
+	hud = { top: el('div', 'top'), moon: el('div', 'moon', '<div><b>🌙</b><i>🔔</i><i>🚪</i></div><span></span>'), title: el('div', 'title'), live: el('div', 'live'), vows: el('div', 'vows') }; hud.live.hidden = true; hud.top.append(hud.moon, hud.title, hud.live); hud.moon.querySelector('i').style.left = `${(n.show.bell / n.show.close) * 100}%`;
+	const c = el('div', 'lock'), b = el('button', '', 'Skip ahead', () => { room.skip(); b.disabled = true; b.textContent = 'Waiting for the others'; }); b.style.fontSize = '.85rem'; c.append(b); show(hud.top, hud.vows, c);
 }
 Object.assign(labels, {
 	name: (i) => name(i), icon,
@@ -170,14 +176,27 @@ function dayLabels(g, ms) {
 		const rel = me ? '' : g.friend[room.me][i] ? '<span>💛 friend</span>' : g.grudge[room.me][i] ? '<span>🔥 you hold a grudge</span>' : g.grudge[i][room.me] ? '<span>😠 holds a grudge</span>' : '';
 		labels.put('v' + i, `vil p${i} ${me ? 'me' : ''}`, Math.min(world.stage.w - 95, Math.max(95, pt.x)), me ? pt.y : Math.max(92, pt.y), `<div class="n">${name(i)}<u>${g.pop[i]}</u></div><div class="m">${st}${rel}</div><div class="m">${was}</div>`);
 	});
-	const s = world.toss.split; VALUES.forEach((v, k) => { world.spotLabel(k, pt); labels.put('s' + k, `spot ${world.toss.target === k ? 'on' : ''}`, pt.x, pt.y, `<div class="k"><i>${v.icon}</i><span>${v.name}</span><u>${s[k]}</u></div>`); });
+	const s = world.toss.split; VALUES.forEach((v, k) => { world.spotLabel(k, pt); labels.put('s' + k, `spot ${world.toss.target === k ? 'on' : ''}`, pt.x, pt.y, `<div class="k"><i>${v.icon}</i><span>${v.name}</span><u>${s[k]}</u></div>${(k === S || k === T_) && s[k] % 2 && !world.toss.left ? `<em>${ALONE}</em>` : ''}`); });
+	purse(g);
+}
+// Where today's coins come from: a sum over the pile that grows as the extra ones fall
+function purse(g) {
+	const T = world.toss, age = T.t - T.since, last = g.log.at(-1), e = last ? extra(last, room.me) : { kept: 0, friend: 0 }; if (room.locked[room.me] || (age > PURSE.stay && T.left < T.coins.length) || age < 0.6) return;
+	let k = 0; const rows = [`<span><b>${COINS}</b> ${PURSE_WORDS.base}</span>`]; for (const w of ['kept', 'friend']) if (e[w]) { if (age > PURSE.wait + k * PURSE.gap + 0.5) rows.push(`<span class="plus"><b>+${e[w]}</b> ${PURSE_WORDS[w]}</span>`); k += e[w]; }
+	world.pileLabel(pt); labels.put('purse', 'purse', pt.x, pt.y, rows.join(''));
+}
+// How much of the night is left: the moon goes from dusk to the bell to the gates
+function moon(at) {
+	const s = room.last.show, m = hud.moon; if (!m) return; m.hidden = at > s.home;
+	const w = `${(Math.min(1, at / s.close) * 100).toFixed(1)}%`, text = at < s.bell ? CLOCK.bell(Math.ceil(s.bell - at)) : at < s.close ? CLOCK.close(Math.ceil(s.close - at)) : CLOCK.shut;
+	if (hud.m1 !== w) { hud.m1 = w; m.firstChild.style.setProperty('--at', w); } if (hud.m2 !== text) { hud.m2 = text; m.lastChild.textContent = text; m.classList.toggle('hurry', at >= s.bell && at < s.close); }
 }
 function nightLabels(at) {
-	const W = world.show, N = room.last, res = N.res, c = W.counts(at), top = Math.max(...c), done = W.settled(at);
+	const W = world.show, N = room.last, res = N.res, c = W.counts(at), top = Math.max(...c), done = W.settled(at); moon(at); vows(res.banners, () => VOWS.none, at < OPEN.snap ? null : res.kept);
 	world.v.forEach((v, i) => {
 		world.label(i, pt, i === room.me ? 3.6 : 5.2); if (!pt.ok) return; const b = res.banners[i], [ago, way] = W.changed(i, at), lines = done ? reasons(res, i, 4) : [];
 		const jobs = at > OPEN.snap && !done ? res.splits[i].map((n, k) => (n ? icon(k) + n : '')).filter(Boolean).join(' ') : '', word = at > 7.5 || b < 0 ? '' : at < OPEN.snap ? `<div class="word">promised ${icon(b)}</div>` : `<div class="word ${res.kept[i] ? 'good' : 'bad'}">promised ${icon(b)}${res.kept[i] ? ', kept it' : ': BROKEN'}</div>`;
-		const x = Math.min(world.stage.w - 100, Math.max(100, pt.x)), y = Math.min(world.stage.h - (done ? 75 : 40), Math.max(done ? 150 : 88, pt.y)), more = done && res.bonus[i] && N.next.day <= DAYS ? `<span>+${res.bonus[i]} 🪙</span>` : '';
+		const x = Math.min(world.stage.w - 100, Math.max(100, pt.x)), y = Math.min(world.stage.h - (done ? 75 : 40), Math.max(done ? 150 : 122, pt.y)), e = extra(res, i), more = done && N.next.day <= DAYS ? [e.kept && `<span>+${e.kept} 🪙 kept promise</span>`, e.friend && `<span>+${e.friend} 🪙 friend</span>`].filter(Boolean).join('') : '';
 		labels.put('v' + i, `vil p${i}`, x, y, `<div class="n ${ago < 0.5 ? (way > 0 ? 'up' : 'down') : ''}">${c[i] === top && done ? '👑 ' : ''}${name(i)}<u>${c[i]}</u></div>${word}<div class="m">${jobs ? `<span>${jobs}</span>` : ''}${done ? `<span>${signed(c[i] - N.was.pop[i])} ${Math.abs(c[i] - N.was.pop[i]) === 1 ? "person" : "people"}</span>${more}` : ''}</div>${lines.length ? `<div class="why">${lines.map((l) => `<span>${l}</span>`).join('')}</div>` : ''}`);
 	});
 }

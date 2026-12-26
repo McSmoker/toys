@@ -5,7 +5,7 @@ import { Crowd } from './crowd.js';
 import { buildVillage, place, facing, Pole, bank } from './village.js';
 import { Tossing, OtherHand } from './hand.js';
 import { Show } from './show.js';
-import { SPOTS, VILLAGE_R } from '../data/looks.js';
+import { SPOTS, PILE, VILLAGE_R } from '../data/looks.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export class World {
@@ -53,6 +53,7 @@ export class World {
 		st.frame(now, dt); this.crowd.end(); st.fx.end(now, st.cam); st.draw();
 	}
 	label(i, out, h = 5.2) { const [x, z] = place(this.angles[i], 0, -4.5); return this.stage.project(x, z, h, out); }
+	pileLabel(out) { const [x, z] = place(this.angles[this.me], PILE[0], PILE[1]); return this.stage.project(x, z, 2.3, out); }
 	spotLabel(k, out) { const [x, z] = place(this.angles[this.me], SPOTS[k][0], SPOTS[k][1] + 1.7); return this.stage.project(x, z, 0.2, out); }
 }
 export { stand };

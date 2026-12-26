@@ -1,7 +1,9 @@
 // The god hand and the ten coins. Coins follow the hand, and always go where the ring is lit: what you see is where it lands.
 import { THREE, Builder, R, stand, clamp, lerp, h01, spot3 } from './kit.js';
 import { SPOTS, PILE, HAND, PEOPLES, VILLAGE_R } from '../data/looks.js';
-import { VALUES } from '../data/values.js';
+import { VALUES, S, T } from '../data/values.js';
+import { COINS } from '../data/numbers.js';
+import { PURSE } from '../data/show.js';
 import { place, facing, iconTex } from './village.js';
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler();
 
@@ -26,13 +28,14 @@ export class Tossing {
 		this.stage = stage; this.a = a; this.sound = sound; this.g = new THREE.Group(); stage.scene.add(this.g); this.hand = new HandModel(this.g, look); this.coins = []; this.on = false; this.p = { u: 0, v: 8 }; this.m = { u: 0, v: 8 }; this.vel = { u: 0, v: 0 }; this.trail = []; this.held = []; this.target = -1; this.glow = [0, 0, 0, 0]; this.h = 3; this.squash = [9, 9, 9, 9]; this.t = 0; this.change = () => {};
 		const rg = new THREE.RingGeometry(1.55, 1.95, 40).rotateX(-Math.PI / 2); this.rings = SPOTS.map(([u, v], i) => { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: VALUES[i].color, transparent: true, opacity: 0, depthWrite: false })); const [x, z] = place(a, u, v); stand(M, x, z, 0.17, facing(a)); M.decompose(m.position, m.quaternion, m.scale); this.g.add(m); return m; });
 	}
-	day(n, spread) { for (const c of this.coins) this.g.remove(c.g); this.held = []; this.coins = Array.from({ length: n }, (_, i) => { const g = coinMesh(); this.g.add(g); return { g, i, v: -1, slot: i, u: 0, w: 0, h: 0, from: null, spin: 0, x: 0, y: 0, z: 0, drop: 0 }; }); this.coins.forEach((c, i) => { const [u, v, h] = this.pileAt(i); c.from = [u, v, h + 9 + i * 0.5]; c.t0 = this.t + 0.3 + i * 0.07; c.dur = 0.55; c.arc = 0; c.loud = 1; }); if (spread) spread.forEach((k, v) => { for (let i = 0; i < k; i++) this.toss(v, true); }); this.on = true; this.g.visible = true; }
+	day(n, spread) { for (const c of this.coins) this.g.remove(c.g); this.held = []; this.coins = Array.from({ length: n }, (_, i) => { const g = coinMesh(); this.g.add(g); return { g, i, v: -1, slot: i, u: 0, w: 0, h: 0, from: null, spin: 0, x: 0, y: 0, z: 0, drop: 0 }; }); this.coins.forEach((c, i) => { const [u, v, h] = this.pileAt(i); c.from = [u, v, h + 9 + i * 0.5]; c.extra = i >= COINS; c.t0 = this.t + (c.extra ? PURSE.wait + (i - COINS) * PURSE.gap : 0.3 + i * 0.07); c.dur = 0.55; c.arc = 0; c.loud = 1; }); if (spread) spread.forEach((k, v) => { for (let i = 0; i < k; i++) this.toss(v, true); }); this.on = true; this.g.visible = true; this.since = this.t; }
 	stop() { this.release(true); this.on = false; }
 	hide() { this.on = false; this.g.visible = false; }
 	get split() { const s = [0, 0, 0, 0]; for (const c of this.coins) if (c.v >= 0) s[c.v]++; return s; }
 	get left() { return this.coins.filter((c) => c.v < 0).length; }
 	pileAt(i) { const k = i % 5, r = Math.floor(i / 5); return [PILE[0] + (k - 2) * 1.12 + (r % 2) * 0.3, PILE[1] + (k % 2) * 0.25 - r * 0.2, 0.15 + r * 0.22]; }
-	spotAt(v, i) { const k = i % 4, a = k * 1.571 + 0.5; return [SPOTS[v][0] + Math.cos(a) * 0.68, SPOTS[v][1] + 0.12 + Math.sin(a) * 0.62, 0.2 + Math.floor(i / 4) * 0.21]; }
+	spotAt(v, i) { if (v === S || v === T) return [SPOTS[v][0] + (i % 2 ? 0.51 : -0.51), SPOTS[v][1] + 0.12 + (Math.floor(i / 2) % 2 ? -0.68 : 0.68), 0.2 + Math.floor(i / 4) * 0.21]; // raiders and sneaks work in twos, so their coins lie in twos
+		const k = i % 4, a = k * 1.571 + 0.5; return [SPOTS[v][0] + Math.cos(a) * 0.68, SPOTS[v][1] + 0.12 + Math.sin(a) * 0.62, 0.2 + Math.floor(i / 4) * 0.21]; }
 	// the place on the ground under a point of the screen, in village terms
 	under(px, py) { const c = this.stage.cam; V.set((px / this.stage.w) * 2 - 1, 1 - (py / this.stage.h) * 2, 0.5).unproject(c).sub(c.position).normalize(); W.copy(c.position); W.y += R; const rr = R + 0.4, b = W.dot(V), d = b * b - W.lengthSq() + rr * rr; if (d < 0) return null; const t = -b - Math.sqrt(d); if (t < 0) return null; W.addScaledVector(V, t); const ca = Math.cos(this.a), sa = Math.sin(this.a); return { u: W.x * sa - W.z * ca, v: W.x * ca + W.z * sa - VILLAGE_R }; }
 	move(px, py, t) { const p = this.under(px, py); if (!p) return; this.m = { u: clamp(p.u, -14, 14), v: clamp(p.v, -9, 12) }; this.trail.push([t, this.m.u, this.m.v]); while (this.trail.length > 2 && t - this.trail[0][0] > HAND.window) this.trail.shift(); }
@@ -67,7 +70,7 @@ export class Tossing {
 		for (const c of this.coins) {
 			let rx = 0, rz = 0; const hi = this.held.indexOf(c);
 			if (hi >= 0) { const a = hi * 2.4, r = hi ? 0.35 + (hi % 3) * 0.12 : 0, q = 1 - Math.exp(-(20 - Math.min(9, hi)) * dt); c.u += (this.p.u + Math.cos(a) * r - c.u) * q; c.w += (this.p.v + Math.sin(a) * r - 0.1 - c.w) * q; c.h += (this.h - 0.85 - (hi >> 2) * 0.2 - c.h) * q; rx = clamp(this.vel.v * 0.05, -0.9, 0.9) + 0.25; rz = clamp(-this.vel.u * 0.05, -0.9, 0.9); }
-			else { const to = c.v < 0 ? this.pileAt(c.slot) : this.spotAt(c.v, c.slot); if (c.from) { const q = (t - c.t0) / c.dur; if (q < 1) { const e = clamp(q); c.u = lerp(c.from[0], to[0], e); c.w = lerp(c.from[1], to[1], e); c.h = lerp(c.from[2], to[2], c.arc ? e : e * e) + 4 * c.arc * e * (1 - e); rx = e * Math.PI * 2 * (c.spin || 0); } else { const b = (t - c.t0 - c.dur) / 0.2; if (c.loud) { c.loud = 0; if (c.v >= 0) { this.squash[c.v] = 0; const [px, pz] = place(this.a, to[0], to[1]); this.stage.fx.fire('spark', px, pz, to[2], t); } this.sound('land', c.slot, c.v); } if (b < 1) { c.h = to[2] + 0.28 * 4 * b * (1 - b); rz = Math.sin(b * 6.28) * 0.25; } else c.from = null; } } if (!c.from) { c.u = to[0]; c.w = to[1]; c.h = to[2]; } }
+			else { const to = c.v < 0 ? this.pileAt(c.slot) : this.spotAt(c.v, c.slot); if (c.from) { const q = (t - c.t0) / c.dur; if (q < 1) { const e = clamp(q); c.u = lerp(c.from[0], to[0], e); c.w = lerp(c.from[1], to[1], e); c.h = lerp(c.from[2], to[2], c.arc ? e : e * e) + 4 * c.arc * e * (1 - e); rx = e * Math.PI * 2 * (c.spin || 0); } else { const b = (t - c.t0 - c.dur) / 0.2; if (c.loud) { c.loud = 0; if (c.v >= 0) { this.squash[c.v] = 0; const [px, pz] = place(this.a, to[0], to[1]); this.stage.fx.fire('spark', px, pz, to[2], t); } if (c.extra && c.v < 0) { c.extra = false; const [px, pz] = place(this.a, to[0], to[1]); this.stage.fx.fire('gold', px, pz, to[2], t); this.sound('gain'); } else this.sound('land', c.slot, c.v); } if (b < 1) { c.h = to[2] + 0.28 * 4 * b * (1 - b); rz = Math.sin(b * 6.28) * 0.25; } else c.from = null; } } if (!c.from) { c.u = to[0]; c.w = to[1]; c.h = to[2]; } }
 			const [px, pz] = place(this.a, c.u, c.w); stand(M, px, pz, c.h, facing(this.a) + c.i); M.decompose(c.g.position, c.g.quaternion, c.g.scale); if (rx || rz) c.g.quaternion.multiply(Q.setFromEuler(E.set(rx, 0, rz)));
 		}
 	}

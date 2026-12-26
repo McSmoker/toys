@@ -18,6 +18,13 @@ export function why(d, me, f) {
 }
 export const SAVED = (n) => `🏃 ${people(n)} nearly taken, but got home`;
 export const BET = (a, b, n) => `💔 ${a} betrayed ${b}, a friend${n ? `: ${people(n)} taken` : ''}`;
+// Where today's coins come from
+export const PURSE_WORDS = { base: 'new today', kept: 'you kept your promise', friend: 'you made a friend' };
+export const KEEP = (n) => (n ? `Your biggest pile = promise kept: <b>+${n} 🪙</b> tomorrow` : 'Last night: no more coins to earn');
+// The list of everybody's banners, at the side
+export const VOWS = { title: 'Promised tonight', wait: 'nothing yet', none: 'no banner', kept: 'kept', broken: 'LIED' };
+export const ALONE = '🐌 1 alone';
+export const CLOCK = { bell: (s) => `Bell in ${s}`, close: (s) => `Gates shut in ${s}`, shut: 'Gates shut' };
 // Said while it happens. {a} does it, {b} is the other one.
 export const LIVE = {
 	bet: ['💔 {a} turns on {b}. They were friends!', '💔 {b} left the gate open for a friend: {a}!'], bell: ['🔔 The bell! Everybody run home!'],
@@ -27,9 +34,10 @@ export const LIVE = {
 	freed: ['{a}’s walls make {b} drop somebody!'], lead: ['{a} is in {b}’s bedroom!', '{a} leads a sleeper out of {b}’s village!'], grab: ['{a} grabs somebody from {b}!', 'Drop them, {a}! That one is {b}’s!'],
 };
 export const HINTS = [ // day 1 only
-	'Every coin wakes <b>one of your people</b> tonight and gives them that job. Pick one up and throw it at a spot.',
+	'You get 10 coins every day. Every coin wakes <b>one of your people</b> tonight and gives them that job. Pick one up and throw it at a spot.',
 	'🍲 eats together in the middle · ⚔️ runs there and carries people off · 🧱 guards your gate · 🎭 leads sleepers out of the biggest village, but loves soup',
-	'Raise a banner: one public promise. It may be a lie. A kept one earns a coin for tomorrow.',
+	'⚔️ and 🎭 work <b>in pairs</b>: two bring one person home. An odd one is slow 🐌, and often too late.',
+	'Raise a banner: one public promise. It may be a lie. Make it your biggest pile and you kept it: that earns extra coins tomorrow.',
 	'Now talk to the others. Tonight everybody is out <b>at the same time</b>. People count where they are when the gates close.',
 ];
 export const AWARDS = [ // the first that fits and is not taken; f gets { me, stats, all }

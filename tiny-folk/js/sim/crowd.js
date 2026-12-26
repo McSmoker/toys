@@ -18,7 +18,7 @@ const TABLES = [0, -200, 200, 400];
 
 // g: the game before the night. splits: legal coins. Gives back the recording, what happened, and the new counts.
 export function crowd(g, splits, record = true) {
-	const n = g.n, r = seeded(g.seed, g.day, 77), dir = (i) => (i * 24) / n, P = [], events = [], frames = [];
+	const n = g.n, r = seeded(g.seed, g.day, 77), dir = (i) => (i * 24) / n, P = [], events = [], frames = [], notes = [], pots = [];
 	const pop = g.pop.slice(), risk = new Array(n).fill(0), skill = g.old.map((o) => o.map((c) => 100 + Math.min(N.SKILL.most, Math.floor(c / N.SKILL.per))));
 	const grid = () => Array.from({ length: n }, () => new Array(n).fill(0)), harm = grid(), met = grid();
 	const tables = [], food = new Array(n).fill(0), keep = new Array(n).fill(0), stir = new Array(n).fill(0), share = new Array(n).fill(0), third = [];
@@ -31,7 +31,7 @@ export function crowd(g, splits, record = true) {
 	const spare = (i) => pop[i] - risk[i] > N.FLOOR;
 
 	// ------------------------------------------------ people
-	const add = (side, job, x, y) => { const p = { id: P.length, side, from: side, cnt: side, job, x, y, z: side, br: 0, bz: 0, do: DO.home, wait: 0, by: -1, has: -1, mate: -1, help: -1, won: 0, risk: 0, ri: 0, seat: -1, goal: -1, puff: N.SWORDS.puff, tempt: 0, bounced: 0, why: '', whom: -1, ox: rnd(r, 101) - 50, oy: rnd(r, 101) - 50, claim: -1, born: t, fast: 100, calm: 0, ate: 0, base: job, bx: 0, by_: 0, own: false, nth: 0, aim: -1, hid: -1, chaser: -1, talk: -1, host: -1, left: 0, to: -1, way: 0, bed: -1 }; P.push(p); return p; };
+	const add = (side, job, x, y) => { const p = { id: P.length, side, from: side, cnt: side, job, x, y, z: side, br: 0, bz: 0, do: DO.home, wait: 0, by: -1, has: -1, mate: -1, help: -1, won: 0, risk: 0, ri: 0, seat: -1, goal: -1, puff: N.SWORDS.puff, tempt: 0, bounced: 0, why: '', whom: -1, ox: rnd(r, 101) - 50, oy: rnd(r, 101) - 50, claim: -1, born: t, fast: 100, calm: 0, ate: 0, base: job, bx: 0, by_: 0, own: false, nth: 0, aim: -1, hid: -1, chaser: -1, talk: -1, host: -1, left: 0, full: 0, to: -1, way: 0, bed: -1 }; P.push(p); return p; };
 	for (let i = 0; i < n; i++) {
 		let k = 0, bed = 0; const awake = splits[i][F] + splits[i][S] + splits[i][W] + splits[i][T];
 		for (let v = 0; v < 4; v++) for (let c = 0; c < splits[i][v]; c++, k++) { const [x, y] = at(dir(i), L.village - 330 - (k % 3) * 70, (k - (awake - 1) / 2) * 70 | 0), p = add(i, v, x, y); p.wait = C.open + (k % 4) * 3 + rnd(r, 5); p.fast = skill[i][v]; p.nth = c; if (v === S) p.puff = Math.floor((N.SWORDS.puff * skill[i][S]) / 100); }
@@ -194,7 +194,7 @@ export function crowd(g, splits, record = true) {
 		}
 		let c = null, bd = 1e12; for (const o of beds_[p.goal]) if (o.do === DO.sleep && o.by < 0 && (o.claim < 0 || o.claim === p.id || P[o.claim].job !== T || P[o.claim].bed !== o.id)) { const d = far(p, o); if (d < bd) { bd = d; c = o; } }
 		if (!c) { p.goal = -1; return; }
-		p.do = DO.sneak; if (ring(p, p.goal, c.x, c.y, Math.floor((faster(p, V.sneak[n]) * (100 + (foe(i, p.goal) ? N.FOE_SPEED : 0))) / 100)) || (p.z === p.goal && near(p, c, 60))) { if (stir[p.goal] > t) return; stir[p.goal] = t + w.stir; c.claim = p.id; p.bed = c.id; p.left = g.friend[i][p.goal] ? w.wake[n] >> 1 : w.wake[n]; }
+		p.do = DO.sneak; if (ring(p, p.goal, c.x, c.y, Math.floor((faster(p, V.sneak[n]) * (100 + (foe(i, p.goal) ? N.FOE_SPEED : 0))) / 100)) || (p.z === p.goal && near(p, c, 60))) { if (stir[p.goal] > t) return; stir[p.goal] = t + w.stir; c.claim = p.id; p.bed = c.id; p.left = p.full = g.friend[i][p.goal] ? w.wake[n] >> 1 : w.wake[n]; }
 	}
 	const busy = (i, j, p) => { let k = 0; for (const o of sneaks) if (o.side === i && o !== p && o.goal === j && o.has < 0) k++; return k; };
 	const beds = (j) => spare(j) && asleep[j] > 0;
@@ -248,7 +248,7 @@ export function crowd(g, splits, record = true) {
 		if (!bell) meal();
 		const m = P.length, turn = t % m; for (let k = 0; k < m; k++) live(P[(k + turn) % m], bell);
 		if (t & 1) apart(P, loose);
-		if (record) frames.push(snap(P));
+		if (record) { frames.push(snap(P)); notes.push(side(P)); pots.push(food.map((f, i) => (eat[i] ? 1 : -1) * Math.max(1, Math.floor((f * 100) / N.FEAST.need)))); }
 		if (t > C.close && P.every((p) => p.do === DO.home || p.do === DO.sleep)) break;
 	}
 	function child(p) { // new people: fed, cheerful, and just as easy to grab
@@ -257,11 +257,15 @@ export function crowd(g, splits, record = true) {
 		if (p.seat < 0) p.seat = seat(Math.max(0, tables.findIndex((q) => q.i === p.side))); const [x, y] = chair(p.seat); p.do = p.x === x && p.y === y ? DO.cheer : DO.walk; if (p.do === DO.walk) step(p, x, y, V.walk);
 	}
 	const stuck = P.filter((p) => p.z !== p.side || p.cnt !== p.side).length, shared = eatFor.map((a, i) => a.map((x, j) => (x >= N.FEAST.together && !harm[i][j] && !harm[j][i] ? 1 : 0)));
-	const tape = record ? { ticks: frames.length, frames, people: P.map((p) => ({ id: p.id, from: p.from, base: p.base, born: p.born })), tables: tables.map(({ i, slot, down }) => ({ i, slot: slot || 0, down })) } : null;
+	const tape = record ? { ticks: frames.length, frames, notes, pots, people: P.map((p) => ({ id: p.id, from: p.from, base: p.base, born: p.born })), tables: tables.map(({ i, slot, down }) => ({ i, slot: slot || 0, down })) } : null;
 	return { pop, events, tape, harm, shared, third: third.length, most, stuck, sum: hash([pop, events.map((e) => [e.t, e.i, e.x, e.y]), P.map((p) => [p.x, p.y, p.side])]) };
 }
 // One tick of everybody, packed small: x, y, what they do, whose they are, who holds them.
 function snap(P) { const a = new Int16Array(P.length * 5); for (let k = 0, i = 0; k < P.length; k++) { const p = P[k]; a[i++] = p.x; a[i++] = p.y; a[i++] = p.do; a[i++] = p.side; a[i++] = p.by; } return a; }
+// Notes beside the recording, only there to be shown. Two numbers a person: who they work with (-1: nobody), and how far
+// they are with waking a sleeper in percent (-1: not doing that). pots: how far each people's table is with its next new
+// person, below zero while nobody eats there.
+function side(P) { const a = new Int16Array(P.length * 2); P.forEach((p, k) => { a[k * 2] = p.mate >= 0 ? p.mate : p.help; a[k * 2 + 1] = p.bed >= 0 && p.do === DO.wake && p.full ? Math.floor(((p.full - Math.max(0, p.left)) * 100) / p.full) : -1; }); return a; }
 // Nobody stands inside somebody else.
 function apart(P, loose) {
 	loose.length = 0; for (const p of P) if (p.by < 0 && p.do !== DO.eat && p.do !== DO.sleep && p.do !== DO.home && p.do !== DO.table) loose.push(p);

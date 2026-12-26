@@ -7,7 +7,7 @@ import { place } from './village.js';
 import { DO } from '../sim/crowd.js';
 import { MOVES } from '../sim/night.js';
 import { tapeAt } from '../show/plan.js';
-import { OPEN, SIZE, LINES } from '../data/show.js';
+import { OPEN, SIZE, LINES, ALONE } from '../data/show.js';
 import { NIGHT, TICK, LAND } from '../data/numbers.js';
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 
@@ -63,7 +63,7 @@ export class Show {
 	frame(t, now, dt, L) { // t: seconds since dusk; L draws labels
 		const prev = this.prev === null || t < this.prev || t - this.prev > 0.6 ? t : this.prev; this.prev = this.time = t; this.crossed = (x) => prev < x && t >= x; this.stage.shake *= Math.exp(-7 * dt); this.used = {}; this.shown = 0;
 		this.changes = Array.from({ length: this.n }, (_, i) => this.changed(i, t));
-		this.camera(t, dt); this.people(t, now, dt, L); this.opening(t, now, L); this.things(t, now); this.events(t, L); this.words(t, L);
+		this.camera(t, dt); this.people(t, now, dt, L); this.opening(t, now, L); this.things(t, now); this.work(t, L); this.events(t, L); this.words(t, L);
 		for (const k in this.pools) this.pools[k].forEach((m, i) => { if (i >= (this.used[k] || 0)) m.visible = false; });
 	}
 	// One wide view of everything. It never cuts, and only leans a little towards the biggest thing going on.
@@ -128,6 +128,19 @@ export class Show {
 	pastGuards(x, z, side) { const r = LAND.inside / 100; for (let j = 0; j < this.n; j++) if (j !== side && this.res.splits[j][2] && Math.hypot(Math.cos(this.angles[j]) * r - x, Math.sin(this.angles[j]) * r - z) < 3.4) return true; return false; }
 	bubble(L, id, j, n, s = 1) { const v = this.at[j]; if (!v || this.shown > 7) return; this.shown++; this.stage.project(v[0], v[1], v[5] + 2.7, this.p); L.put(id, 'bub', this.p.x, this.p.y, n, s); }
 
+	// ---- what takes time: a ring that fills over a bedside and over a table, a light patch under a pair, a snail over whoever works alone
+	work(t, L) {
+		const T = this.tape, k = clamp(Math.floor(this.tick), 0, T.ticks - 1), B = T.frames[k], X = T.notes[k], back = Math.max(0, k - Math.round(ALONE * TICK)), B0 = T.frames[back], X0 = T.notes[back], slow = [DO.wake, DO.lead, DO.carry]; if (t > this.show.close) return;
+		const ring = (id, j, side, pc, mark, off) => L.put(id, `ring p${side} ${off ? 'off' : ''}`, this.p.x, this.p.y, `<i style="--p:${pc - (pc % 2)}">${mark}</i>`);
+		for (let j = 0, n = X.length / 2; j < n; j++) {
+			const d = B[j * 5 + 2]; if (!slow.includes(d)) continue; const v = this.at[j], pal = X[j * 2], pc = X[j * 2 + 1], alone = pal < 0 && j * 2 < X0.length && X0[j * 2] < 0 && slow.includes(B0[j * 5 + 2]);
+			if (pal > j) { const o = this.at[pal], m = this.next('link'), dx = o[0] - v[0], dz = o[1] - v[1]; this.put(m, (v[0] + o[0]) / 2, (v[1] + o[1]) / 2, 0.03, Math.atan2(-dz, dx), 1); m.scale.set(Math.hypot(dx, dz) + 3, 1, 2.6); m.castShadow = false; }
+			if (pc < 0 && !alone) continue; this.stage.project(v[0], v[1], 3.1, this.p);
+			if (pc >= 0) ring('w' + j, j, B[j * 5 + 3], pc, alone ? '🐌' : '💤'); else L.put('w' + j, 'snail', this.p.x, this.p.y, '🐌');
+		}
+		if (t < this.show.bell) for (const tb of this.tables) { if (!tb.down || this.tick < tb.down) continue; const f = T.pots[k][tb.i], [x, z] = this.xy(tb.slot, 0); this.stage.project(x, z, 3.6, this.p); ring('t' + tb.i, 0, tb.i, Math.abs(f), '🍲', f <= 0); }
+	}
+
 	// ---- tables, soup on heads, a lonely tumbleweed
 	things(t, now) {
 		const B = this.now, st = this.stage, fx = (k, x, z, h, a, s) => st.fx.burst(k, x, z, h, a, s, st.cam);
@@ -157,7 +170,7 @@ export class Show {
 		for (let k = 0; k < 5; k++) if (this.crossed(S.bell + (k * (S.close - S.bell)) / 5)) this.sound.play('bell'); if (this.crossed(S.close)) { this.sound.play('gate'); this.hit(2); } if (this.crossed(S.home)) this.sound.play('home');
 	}
 	words(t, L) {
-		const S = this.show; if (t > S.bell && t < S.close) L.title(`🔔 ${Math.ceil(S.close - t)}`); else if (t >= S.close && t < S.home) L.title('The gates are shut'); else if (t >= S.home) L.title('Morning');
+		const S = this.show; if (t > S.bell && t < S.close) L.title(''); else if (t >= S.close && t < S.home) L.title('The gates are shut'); else if (t >= S.home) L.title('Morning');
 		const l = S.lines.find((x) => t >= x.t && t < x.t + LINES.hold); if (l) L.live(l);
 	}
 	// where everybody ended up, so that the day can start from there

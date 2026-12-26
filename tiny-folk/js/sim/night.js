@@ -22,12 +22,15 @@ export function tidy(split, coins) {
 // A banner is kept when that value is the biggest pile tonight (a tie is fine).
 export const kept = (banner, split) => banner < 0 || split[banner] >= Math.max(...split);
 
+// The extra coins a people has the day after, and what for.
+export const extra = (res, i) => ({ kept: res.banners[i] >= 0 && res.kept[i] ? N.BONUS_KEPT[res.banners.length] : 0, friend: res.friends[i].some(Boolean) ? N.BONUS_FRIEND : 0 });
+
 // Everybody who changed sides or was new, by why: born, raid, theft, caught, charm, guest. to and from are peoples (-1: nobody).
 export const MOVES = ['born', 'raid', 'theft', 'caught', 'charm', 'guest'];
 export function night(g, splits, banners, record = false) {
 	const n = g.n; splits = splits.map((s, i) => tidy(s, g.coins[i]));
 	banners = Array.from({ length: n }, (_, i) => { const b = banners && banners[i]; return Number.isInteger(b) && b >= 0 && b < 4 ? b : -1; });
-	const ok = splits.map((s, i) => kept(banners[i], s)), out = crowd(g, splits, record), deeds = [], saved = new Array(n).fill(0), bonus = new Array(n).fill(0);
+	const ok = splits.map((s, i) => kept(banners[i], s)), out = crowd(g, splits, record), deeds = [], saved = new Array(n).fill(0);
 	for (const e of out.events) {
 		if (e.k === 'freed' && e.c === e.b) continue; // nobody was really taken
 		if (e.k === 'freed' && e.c >= 0) saved[e.c]++;
@@ -38,8 +41,8 @@ export function night(g, splits, banners, record = false) {
 	const bets = []; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (g.friend[a][b] && out.harm[a][b]) bets.push({ a, b, hands: out.harm[a][b], n: deeds.reduce((s, d) => s + (d.to === a && d.from === b && d.k !== 'guest' && d.k !== 'caught' ? d.n : 0), 0) });
 	bets.sort((x, y) => y.n - x.n || y.hands - x.hands || x.a - y.a || x.b - y.b);
 	const friend = out.shared, grudge = grid(n); for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (out.harm[a][b]) grudge[b][a] = 1;
-	for (let i = 0; i < n; i++) { if (friend[i].some(Boolean)) bonus[i] += N.BONUS_FRIEND; if (banners[i] >= 0 && ok[i]) bonus[i] += N.BONUS_KEPT[n]; }
-	const res = { day: g.day, splits, banners, kept: ok.map(Number), before: g.pop.slice(), after: out.pop, friendBefore: g.friend, friends: friend, bonus, deeds, bets, saved, table: out.most, third: out.third, sum: out.sum };
+	const kept_ = ok.map(Number), bonus = banners.map((_, i) => { const e = extra({ banners, kept: kept_, friends: friend }, i); return e.kept + e.friend; });
+	const res = { day: g.day, splits, banners, kept: kept_, before: g.pop.slice(), after: out.pop, friendBefore: g.friend, friends: friend, bonus, deeds, bets, saved, table: out.most, third: out.third, sum: out.sum };
 	const next = { seed: g.seed, n, day: g.day + 1, pop: out.pop, old: g.old.map((o, i) => o.map((c, v) => c + splits[i][v])), coins: bonus.map((b) => N.COINS + b), friend, grudge, log: [...g.log, res] };
 	return { res, next, tape: out.tape && { ...out.tape, events: out.events } };
 }
