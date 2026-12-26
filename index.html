@@ -24,13 +24,74 @@
 		h2 { margin: 0; font: 700 26px/1.2 'Pixelify Sans', ui-monospace, monospace; color: #ffe9bf; }
 		.who { margin: 2px 0 8px; color: #e8b64c; font-size: 14px; }
 		.text p:last-child { margin: 0; }
+		[hidden] { display: none !important; }
+		.panel { margin: 0 0 26px; padding: 16px 18px; border: 2px solid #4a2f1c; border-radius: 12px; background: #221c16; }
+		.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+		.panel p { margin: 0 0 10px; }
+		.panel .hint { margin: 10px 0 0; color: #c9bda9; font-size: 14px; }
+		label { color: #c9bda9; font-size: 14px; }
+		input, textarea, select, button { font: inherit; color: #f3ece0; background: #0e0c0a; border: 1px solid #7a6650; border-radius: 8px; padding: 8px 11px; }
+		input { display: block; width: 180px; }
+		textarea { display: block; width: 100%; margin-bottom: 10px; resize: none; }
+		button { cursor: pointer; background: #3a3128; }
+		button:hover:not(:disabled) { background: #4a3f33; }
+		button:disabled { opacity: .5; cursor: default; }
+		button.main { color: #241a08; background: #e8b64c; border-color: #e8b64c; font-weight: 600; }
+		button.main:hover:not(:disabled) { background: #f2c562; }
+		.panel :focus-visible { outline: 2px solid #e8b64c; outline-offset: 2px; }
+		#room { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px; }
+		#here { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+		#here li { padding: 2px 10px; border-radius: 99px; background: #3a3128; }
+		#get-in { width: 100%; padding: 12px; font-size: 19px; }
+		#notes { display: block; max-height: 220px; margin: 12px 0; overflow-y: auto; }
+		#notes:empty { display: none; }
+		#notes li { padding: 7px 0; border-top: 1px solid #4a3a2b; }
+		#notes small { color: #c9bda9; }
+		#notes p { margin: 0; overflow-wrap: anywhere; }
+		#msg { min-height: 1.5em; margin: -12px 0 14px; text-align: center; color: #e8b64c; }
+		@media (max-width: 700px) { #room { grid-template-columns: minmax(0, 1fr); } }
 	</style>
+	<script src="vendor/peerjs.min.js" defer></script>
+	<script type="module" src="js/shelf.js"></script>
 </head>
 <body>
 	<main>
 		<h1>One shots</h1>
-		<p class="sub">Pick a game, start a room and send your friends the link. Whoever starts the room keeps their tab open.</p>
-		<ul>
+		<p class="sub">Small games for friends on a call.</p>
+		<section class="panel" id="door" aria-label="Room">
+			<p id="door-text"></p>
+			<div class="row">
+				<label>Your name <input id="name" maxlength="16" autocomplete="nickname"></label>
+				<button id="join" class="main" hidden>Join the room</button>
+				<button id="host" class="main">Open a room</button>
+			</div>
+		</section>
+		<section class="panel" id="room" aria-label="Room" hidden>
+			<div>
+				<h2>Room</h2>
+				<ul id="here" aria-label="In the room"></ul>
+				<p id="now" role="status"></p>
+				<p><button id="get-in" class="main" hidden></button></p>
+				<button id="copy">Copy invite link</button>
+				<p class="hint" id="room-hint"></p>
+			</div>
+			<div>
+				<h2>Notes</h2>
+				<form id="note-form">
+					<textarea id="note-text" rows="2" aria-label="Your note" placeholder="What was fun? What annoyed you?"></textarea>
+					<div class="row">
+						<select id="note-about" aria-label="What the note is about"></select>
+						<button class="main">Pin it up</button>
+					</div>
+				</form>
+				<p class="hint">Everyone in the room sees it with your name, and their browsers keep a copy. You can't take it back.</p>
+				<p class="hint" id="no-notes">Nothing on the board yet.</p>
+				<ul id="notes" tabindex="0" aria-label="Notes on the board"></ul>
+				<button id="notes-back" hidden></button>
+			</div>
+		</section>
+		<p id="msg" role="status"></p>
+		<ul id="games">
 			<li><a href="brawler/">
 				<img src="img/brawler.webp" alt="Four coworkers fighting a crowd in a boardroom" width="640" height="360">
 				<div class="text"><h2>Unpaid Overtime</h2><p class="who">Brawler, 1 to 4 players</p>
@@ -56,12 +117,13 @@
 				<div class="text"><h2>Poker Night</h2><p class="who">Crime and cards, needs a mouse and keyboard</p>
 				<p>A small town, one casino, and all your friends' money. Press “Start a train” to host.</p></div>
 			</a></li>
-			<li><a href="../haul/">
+			<li><a href="haul/">
 				<img src="img/haul.webp" alt="A shotgun pointed through a doorway into a bedroom" width="640" height="360">
 				<div class="text"><h2>Haul</h2><p class="who">Zombies, 2 or 3 players, early test</p>
 				<p>One house, a shotgun each, and the dead outside. Press “Host a room”. The first load takes a while.</p></div>
 			</a></li>
 		</ul>
+		<p class="sub" style="margin:26px 0 0"><button id="notes-copy" hidden>Copy all my notes</button></p>
 	</main>
 </body>
 </html>
