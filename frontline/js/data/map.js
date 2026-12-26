@@ -2,36 +2,120 @@
 // walls and gaps: [x, y, w, h] in cells. props: [kind, x, y]. points: [name, x, y]. Points and homes are in cells, half cells allowed.
 import { PROPS } from './rules.js';
 
+const SIGN = { c: 'chair', p: 'plant', b: 'boxes', k: 'copier', K: 'cabinet', s: 'screen', P: 'panel', S: 'shelf', G: 'glass', T: 'board', '=': 'counter', t: 'cafe' };
 const OFFICE = {
 	w: 84, h: 52, turned: true,
 	walls: [
 		[13, 1, 1, 50], [1, 22, 12, 1], [1, 29, 12, 1], // the two offices on the west side and the reception between them
 		[14, 17, 56, 1], // north rooms from the middle
 		[31, 1, 1, 50], // west rooms from the centre
+		// corridor: stubs of wall make a long lane in the middle, a side way north and south of it, and alcoves to cross by
+		[16, 22, 3, 1], [21, 22, 3, 1], [26, 22, 3, 1], [16, 29, 3, 1], [21, 29, 3, 1], [26, 29, 3, 1],
 	],
 	gaps: [
 		[13, 9, 1, 3], [13, 24, 1, 4], [13, 40, 1, 3], [10, 22, 3, 1], [10, 29, 3, 1],
-		[17, 17, 3, 1], [26, 17, 2, 1], [34, 17, 2, 1], [47, 17, 3, 1], [56, 17, 2, 1], [64, 17, 3, 1],
+		[17, 17, 3, 1], [26, 17, 2, 1], [33, 17, 3, 1], [48, 17, 3, 1], [56, 17, 2, 1], [64, 17, 3, 1],
 		[31, 3, 1, 2], [31, 8, 1, 4], [31, 19, 1, 2], [31, 24, 1, 4], [31, 31, 1, 2], [31, 40, 1, 4], [31, 47, 1, 2],
+		[37, 17, 10, 1], [31, 13, 1, 2], // glass goes here
 	],
-	props: [
-		// north-west: sales floor
-		['desk', 17, 4], ['desk', 20, 4], ['deskv', 26, 3], ['deskv', 19, 8], ['deskv', 27, 8], ['deskv', 27, 11], ['desk', 21, 13], ['desk', 24, 13], ['cabinet', 24, 6], ['cabinet', 25, 6], ['copier', 16, 14],
-		['chair', 21, 6], ['chair', 24, 10], ['chair', 21, 11], ['plant', 29, 2], ['plant', 29, 14], ['plant', 15, 7], ['chair', 18, 12],
-		// west: corridor
-		['desk', 16, 20], ['cabinet', 21, 19], ['cabinet', 21, 20], ['copier', 20, 25], ['copier', 20, 26], ['desk', 24, 22], ['desk', 24, 29], ['deskv', 28, 25], ['cabinet', 21, 31], ['cabinet', 21, 32], ['desk', 16, 31],
-		['plant', 17, 24], ['plant', 17, 27], ['chair', 25, 23], ['chair', 25, 28], ['plant', 29, 21], ['plant', 29, 30],
-		// south-west: archive
-		['cabinet', 17, 37], ['cabinet', 18, 37], ['cabinet', 19, 37], ['deskv', 26, 38], ['deskv', 19, 41], ['deskv', 26, 42], ['cabinet', 22, 46], ['cabinet', 23, 46], ['cabinet', 24, 46], ['desk', 21, 39], ['copier', 28, 46], ['copier', 17, 47],
-		['chair', 22, 44], ['chair', 24, 41], ['plant', 29, 37], ['chair', 16, 43], ['plant', 20, 48], ['chair', 27, 48],
-		// north middle: copy room (its twin is the south middle)
-		['deskv', 38, 6], ['deskv', 45, 6], ['copier', 38, 10], ['copier', 45, 10], ['desk', 41, 5], ['desk', 41, 12], ['cabinet', 34, 6], ['cabinet', 34, 7], ['cabinet', 49, 6], ['cabinet', 49, 7], ['deskv', 34, 12], ['deskv', 49, 12],
-		['chair', 40, 8], ['chair', 43, 9], ['plant', 36, 3], ['plant', 47, 3], ['plant', 37, 14], ['plant', 46, 14], ['chair', 35, 9], ['chair', 48, 9],
-		// centre: canteen, left half
-		['deskv', 38, 23], ['deskv', 38, 27], ['desk', 40, 21], ['copier', 35, 21], ['copier', 35, 30], ['desk', 34, 25], ['cabinet', 38, 32], ['cabinet', 38, 31], ['plant', 36, 27], ['chair', 40, 25], ['chair', 41, 28], ['plant', 33, 20], ['plant', 33, 31], ['chair', 36, 23], ['desk', 40, 30],
+	// Rooms as pictures: [x, y, rows]. One letter is one cell, see SIGN; DD and a V above a V are desks, OO is the gong.
+	plans: [
+		[37, 17, ['GGGGGGGGGG']], [31, 13, ['G', 'G']],
+		// north-west, the sales floor: a maze of cubicles
+		[14, 1, [
+			'.................',
+			'.PssP..PssP..Pss.',
+			'.sDDs..sDDs..s...',
+			'.s.....s.....s.V.',
+			'.P..P..P..P.OO.V.',
+			'...............c.',
+			'..........c......',
+			'.sss..P..........',
+			'......s..........',
+			'......s..c...c...',
+			'..DD..P..........',
+			'.............s...',
+			'.P..s......PssP..',
+			'.sDDs..PssP......',
+			'.PssP..sDDs..p.k.',
+			'.................',
+		]],
+		// north middle, the boardroom: one long table, one long view, glass to the canteen
+		[32, 1, [
+			'....................',
+			'.p...KK......KK...p.',
+			'....................',
+			'....................',
+			'.....c..c..c..c.....',
+			'...p.TTTTTTTTTT.p...',
+			'......c..c..c.c.....',
+			'....................',
+			'....................',
+			'...K............K...',
+			'...K....c.......K...',
+			'...K......cc....K...',
+			'....................',
+			'.p................p.',
+			'.....DD......DD.....',
+			'....................',
+		]],
+		// south-west, the archive: shelves nobody sees over, so a gun holds one aisle
+		[14, 35, [
+			'.................',
+			'..p............k.',
+			'..SSSSS..SSSSSS..',
+			'.................',
+			'....b.......K....',
+			'..SSS....SSSSSS..',
+			'.................',
+			'...........b.....',
+			'..SSSS.....SSSS..',
+			'.................',
+			'.....K.......b...',
+			'..SSSS..SSSSSSS..',
+			'.................',
+			'..K........DD....',
+			'.................',
+			'....p............',
+		]],
+		// west, the corridor
+		[14, 18, [
+			'.................',
+			'.p.............p.',
+			'...DD......KK....',
+			'.................',
+			'.................',
+			'......p....k.....',
+			'.................',
+			'..k.....c........',
+			'........c.....k..',
+			'.................',
+			'.....k....p......',
+			'.................',
+			'.................',
+			'....KK......DD...',
+			'.p.............p.',
+			'.................',
+		]],
+		// centre, the canteen: open in the middle, a counter on each side. The lower half is this half turned round
+		[32, 18, [
+			'....................',
+			'.p......p..p......p.',
+			'....................',
+			'....=..t.....t..=...',
+			'....=...........=...',
+			'....=.t...t.....=...',
+			'....=.......t...=...',
+			'....................',
+		]],
 	],
-	points: [['A', 22.5, 9.5], ['B', 42, 8.5], ['D', 42, 26], ['C', 22.5, 42.5]],
+	props: [],
+	points: [['A', 24.5, 9.5], ['B', 42, 11], ['D', 42, 26], ['C', 22, 42.5]],
 	names: { A: 'A', B: 'B', C: 'C', D: 'D' }, twin: { A: 'G', B: 'F', C: 'E', D: 'D' },
+	// good places for a gun: cell and direction. test/map.mjs checks that each covers its circle and has a blind side both teams can walk to
+	guns: { A: [[19, 10, 240], [30, 4, 96], [28, 12, 144]], B: [[34, 10, 0], [49, 11, 128], [38, 1, 48]], C: [[18, 45, 240], [26, 42, 128], [18, 38, 48]], D: [[35, 21, 16], [34, 29, 240]] },
+	// the room that goes with each point: it changes colour with the point, and its owners heal there
+	rooms: { A: [14, 1, 17, 16], B: [32, 1, 20, 16], C: [14, 35, 17, 16], D: [32, 18, 20, 16] },
 	homes: [{ x: 7, y: 10.5, f: 0, rx: 18, ry: 10.5 }, { x: 7, y: 41.5, f: 0, rx: 17.5, ry: 41 }],
 	badge: [[1, 1, 13, 50]],
 	// where the office furniture grows: cells nobody walks on, by step of the track
@@ -58,12 +142,18 @@ function make(d) {
 	if (lots) for (const t of lots) for (const seat of t) for (const r of seat) fill(lot, r, 1);
 	const props = [], seen = new Set();
 	const put = (k, x, y) => { const p = PROPS[k]; for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) { const c = (y + j) * w + x + i; if (seen.has(c) || wall[c]) return; } for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) seen.add((y + j) * w + x + i); props.push([k, x, y]); };
-	for (const [k, x, y] of d.props) { put(k, x, y); if (T) put(k, w - x - PROPS[k].w, h - y - PROPS[k].h); }
+	const list = d.props.slice();
+	for (const [px, py, rows] of d.plans || []) rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === '.') continue; if (c === 'D') list.push(['desk', px + i++, py + j]); else if (c === 'O') list.push(['gong', px + i++, py + j]); else if (c === 'V') { if (rows[j + 1]?.[i] === 'V' && rows[j - 1]?.[i] !== 'V') list.push(['deskv', px + i, py + j]); } else list.push([SIGN[c], px + i, py + j]); } });
+	for (const [k, x, y] of list) { put(k, x, y); if (T) put(k, w - x - PROPS[k].w, h - y - PROPS[k].h); }
 	const points = [];
 	for (const [k, x, y] of d.points) { points.push([k, U(x), U(y)]); if (T && (x !== w / 2 || y !== h / 2)) points.push([d.twin[k], w * 1024 - U(x), h * 1024 - U(y)]); }
 	points.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+	const room = new Uint8Array(n), rects = []; // room: point number + 1. rects: the same by point, for drawing
+	for (const k in d.rooms || {}) { const no = (l) => points.findIndex((p) => p[0] === l) + 1; fill(room, d.rooms[k], no(k)); rects[no(k) - 1] = d.rooms[k]; if (T) { fill(room, turned(d.rooms[k]), no(d.twin[k])); rects[no(d.twin[k]) - 1] = turned(d.rooms[k]); } }
+	const guns = points.map(() => []);
+	for (const k in d.guns || {}) for (const [x, y, f] of d.guns[k]) { points.forEach((p, i) => { if (p[0] === k) guns[i].push([x, y, f]); if (T && p[0] === d.twin[k]) guns[i].push([w - 1 - x, h - 1 - y, (f + 128) & 255]); }); }
 	const H = (o, t) => (t && T ? { x: w * 1024 - U(o.x), y: h * 1024 - U(o.y), f: (o.f + 128) & 255, rx: w * 1024 - U(o.rx), ry: h * 1024 - U(o.ry) } : { x: U(o.x), y: U(o.y), f: o.f, rx: U(o.rx), ry: U(o.ry) });
 	const homes = T ? [d.homes.map((o) => H(o, 0)), d.homes.map((o) => H(o, 1))] : [[H(d.homes[0], 0)], [H(d.homes[1], 0)]];
-	return { w, h, wall, home, lot, props, points, homes, lots };
+	return { w, h, wall, room, rects, guns, home, lot, props, points, homes, lots };
 }
 export const MAPS = { office: make(OFFICE), room: make(ROOM), empty: make(EMPTY) };

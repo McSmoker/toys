@@ -1,13 +1,13 @@
 // Keyboard (whole, or split down the middle for two), gamepads and touch, all turned into the same thirteen buttons.
 import { B } from '../sim/core.js';
-export const ACTIONS = ['left', 'right', 'up', 'down', 'light', 'heavy', 'jump', 'grab', 'dodge', 'special', 'block', 'super', 'start'];
-export const ACTNAME = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', light: 'Light', heavy: 'Heavy', jump: 'Jump', grab: 'Grab', dodge: 'Dodge', special: 'Special', block: 'Block', super: 'Super', start: 'Menu' };
-const BIT = { left: B.L, right: B.R, up: B.U, down: B.D, light: B.light, heavy: B.heavy, jump: B.jump, grab: B.grab, dodge: B.dodge, special: B.special, block: B.block, super: B.super, start: B.start };
+export const ACTIONS = ['left', 'right', 'up', 'down', 'weak', 'medium', 'heavy', 'grab', 'super', 'jump', 'dodge', 'block', 'start'];
+export const ACTNAME = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', weak: 'Weak', medium: 'Medium', heavy: 'Heavy', jump: 'Jump', grab: 'Grab', dodge: 'Dodge', block: 'Block', super: 'Super', start: 'Menu' };
+const BIT = { left: B.L, right: B.R, up: B.U, down: B.D, weak: B.weak, medium: B.medium, heavy: B.heavy, jump: B.jump, grab: B.grab, dodge: B.dodge, block: B.block, super: B.super, start: B.start };
 export const DEFAULTS = {
-	solo: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', light: 'KeyJ', heavy: 'KeyK', jump: 'Space', grab: 'KeyL', dodge: 'ShiftLeft', special: 'KeyI', block: 'KeyU', super: 'KeyO', start: 'Enter' },
-	left: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', light: 'KeyF', heavy: 'KeyG', jump: 'Space', grab: 'KeyH', dodge: 'ShiftLeft', special: 'KeyR', block: 'KeyE', super: 'KeyT', start: 'Digit1' },
-	right: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', light: 'KeyJ', heavy: 'KeyK', jump: 'KeyM', grab: 'KeyL', dodge: 'KeyN', special: 'KeyI', block: 'KeyU', super: 'KeyO', start: 'Enter' },
-	pad: { left: 'b14', right: 'b15', up: 'b12', down: 'b13', light: 'b2', heavy: 'b3', jump: 'b0', grab: 'b1', dodge: 'b5', special: 'b7', block: 'b4', super: 'b6', start: 'b9' } };
+	solo: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', weak: 'KeyJ', medium: 'KeyK', heavy: 'KeyL', jump: 'Space', grab: 'KeyI', dodge: 'ShiftLeft', block: 'KeyU', super: 'KeyO', start: 'Enter' },
+	left: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', weak: 'KeyF', medium: 'KeyG', heavy: 'KeyH', jump: 'Space', grab: 'KeyR', dodge: 'ShiftLeft', block: 'KeyE', super: 'KeyT', start: 'Digit1' },
+	right: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', weak: 'KeyJ', medium: 'KeyK', heavy: 'KeyL', jump: 'KeyM', grab: 'KeyI', dodge: 'KeyN', block: 'KeyU', super: 'KeyO', start: 'Enter' },
+	pad: { left: 'b14', right: 'b15', up: 'b12', down: 'b13', weak: 'b2', medium: 'b3', heavy: 'b1', jump: 'b0', grab: 'b7', dodge: 'b5', block: 'b4', super: 'b6', start: 'b9' } };
 export const LAYOUT = { solo: 'Keyboard', left: 'Keyboard, left half', right: 'Keyboard, right half', pad: 'Gamepad' };
 const PADN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', '↑', '↓', '←', '→'];
 const NICE = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R Shift', ControlLeft: 'Ctrl', ControlRight: 'R Ctrl', AltLeft: 'Alt', Enter: 'Enter', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Backspace: 'Bksp', Tab: 'Tab' };
@@ -41,6 +41,6 @@ export function touchPad(input, root) {
 	const box = document.createElement('div'); box.className = 'touch'; const stick = document.createElement('div'); stick.className = 'stick'; const nub = document.createElement('i'); stick.append(nub); box.append(stick); let dir = 0, btn = 0, sid = null; const sync = () => (input.touch = dir | btn);
 	const move = (e) => { const r = stick.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5, d = Math.hypot(x, y), k = d > 0.42 ? 0.42 / d : 1; nub.style.transform = `translate(${x * k * r.width}px,${y * k * r.height}px)`; dir = d < 0.12 ? 0 : (x < -0.13 ? B.L : x > 0.13 ? B.R : 0) | (y < -0.15 ? B.U : y > 0.15 ? B.D : 0); sync(); };
 	stick.onpointerdown = (e) => { sid = e.pointerId; try { stick.setPointerCapture(sid); } catch { /* fine without */ } move(e); }; stick.onpointermove = (e) => { if (e.pointerId === sid) move(e); }; stick.onpointerup = stick.onpointercancel = () => { sid = null; dir = 0; nub.style.transform = ''; sync(); };
-	for (const a of ['light', 'heavy', 'grab', 'jump', 'dodge', 'special', 'block', 'super', 'start']) { const b = document.createElement('button'); b.className = 'tb tb-' + a; b.textContent = ACTNAME[a]; b.onpointerdown = (e) => { e.preventDefault(); if (a === 'start') { input.onStart?.(); return; } try { b.setPointerCapture(e.pointerId); } catch { /* fine without */ } btn |= BIT[a]; input.touchTap |= BIT[a]; b.classList.add('on'); sync(); }; b.onpointerup = b.onpointercancel = () => { btn &= ~BIT[a]; b.classList.remove('on'); sync(); }; box.append(b); }
+	for (const a of ['weak', 'medium', 'heavy', 'grab', 'jump', 'dodge', 'block', 'super', 'start']) { const b = document.createElement('button'); b.className = 'tb tb-' + a; b.textContent = ACTNAME[a]; b.onpointerdown = (e) => { e.preventDefault(); if (a === 'start') { input.onStart?.(); return; } try { b.setPointerCapture(e.pointerId); } catch { /* fine without */ } btn |= BIT[a]; input.touchTap |= BIT[a]; b.classList.add('on'); sync(); }; b.onpointerup = b.onpointercancel = () => { btn &= ~BIT[a]; b.classList.remove('on'); sync(); }; box.append(b); }
 	root.append(box); return box;
 }

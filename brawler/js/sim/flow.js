@@ -1,10 +1,10 @@
 // The run: rooms, waves, the camera, story, break room, votes, endings and versus rounds. step() is the only way in.
-import { S, G, P, E, T, ST, SC, B, MODE, NP, NE, PS, ES, Q0, QN, PERK0, NPERK, STAT0, NSTAT, STAT, OFFER0, SHOP0, pb, eb, slot, bind, make, ev, rnd, rr, chance, div, abs, min, max, clamp, dist } from './core.js';
+import { S, G, P, E, T, ST, SC, SEG, FULL, B, MODE, NP, NE, PS, ES, Q0, QN, PERK0, NPERK, STAT0, NSTAT, STAT, OFFER0, SHOP0, pb, eb, slot, bind, make, ev, rnd, rr, chance, div, abs, min, max, clamp, dist } from './core.js';
 import { FIGHTERS, MOVES } from './moves.js';
 import { ENEMIES, EK, PROPS, PK, IK, PERKS, PERKIX, SHOP } from './things.js';
 import { FLOORS, ARENAS, TUTORIAL, STORY, STORYKEYS, DIFFS } from './floors.js';
 import { px, VIEW, DEPTH, FLG, HAZ, versus, isP, setSt, letGo, spawnFoe, spawnProp, spawnPick, spawnHaz, foes, nplay, shotStep, pickStep, stat, pas, dropEnv } from './body.js';
-import { setupBody, playerStep, duoStep, searchPockets, maxHp } from './player.js';
+import { setupBody, playerStep, hands, duoStep, searchPockets, maxHp } from './player.js';
 import { foeStep, hazStep, countTurns, walkIn } from './foes.js';
 
 const { x: X, z: Z, hp: HP, mhp: MHP, st: SS } = E;
@@ -26,7 +26,7 @@ export function newGame(cfg) {
 }
 export function join(i, c) {
 	const p = pb(i); S.fill(0, p, p + PS); S[p] = 1; S[p + P.ch] = clamp(c.ch | 0, 0, FIGHTERS.length - 1); S[p + P.alt] = c.alt | 0; S[p + P.skin] = c.skin | 0; S[p + P.team] = c.team | 0; S[p + P.bot] = c.bot ? 1 : 0;
-	if (S[G.mode] === MODE.train) S[p + P.meter] = 1000;
+	if (S[G.mode] === MODE.train) S[p + P.meter] = FULL;
 	setupBody(i, S[G.cam] + px(100 + i * 24), px(20 + i * 24));
 }
 // A late joiner starts with as many perks as everybody else has.
@@ -132,14 +132,14 @@ function rooms() {
 	}
 	popWave(); if (S[G.wleft] <= 0 && foes() === 0) { let mid = 0; for (let i = NP; i < NE; i++) if (S[eb(i)] === T.enemy && S[eb(i) + SS] !== ST.down) mid = 1; if (!mid) { S[G.wave] = 0; S[G.wtime] = 50; S[G.go] = 1; ev('clear', S[G.cam] + px(320), 0, 0, S[G.wn]); } }
 }
-const sumStat = (s) => { let n = 0; for (let i = 0; i < NP; i++) if (S[pb(i)]) n += S[pb(i) + STAT0 + s]; return n; };
 function tutorial() {
-	const t = S[G.tut], d = eb(NP), e0 = S[pb(0)] ? 0 : 1; let ok = 0, hold = 0;
+	const t = S[G.tut], e0 = S[pb(0)] ? 0 : 1; let ok = 0, hold = 0;
 	for (let i = 0; i < NP; i++) if (S[pb(i)] && S[pb(i) + P.inp] & B.start) hold = 1; S[G.hint] = hold ? S[G.hint] + 1 : 0; if (S[G.hint] > 45) { S[G.hint] = 0; S[G.tut] = 0; S[G.room] = 0; return startRoom(); }
-	if (t === 1) { if (S[G.tutn] === 0) S[G.tutn] = S[eb(e0) + X]; ok = abs(S[eb(e0) + X] - S[G.tutn]) > px(80); } else if (t === 2) { for (let i = 0; i < NP; i++) if (S[pb(i) + P.combo] >= 3) ok = 1; } else if (t === 3) ok = S[d + SS] === ST.air; else if (t === 4) { ok = S[d + E.jg] >= 1; } else if (t === 5) ok = sumStat(STAT.grabbed) > 0 && sumStat(STAT.throws) > S[G.tutn]; else if (t === 6) ok = sumStat(STAT.throws) > S[G.tutn]; else if (t === 7) ok = sumStat(STAT.dodges) > S[G.tutn]; else if (t === 8) { for (let i = 0; i < NP; i++) for (let n = 0; n < 3; n++) if (S[eb(i) + E.c1 + n] > 0) ok = 1; } else if (t === 9) { if (++S[G.wtime] > 100) { S[G.tut] = 0; S[G.room] = 0; return startRoom(); } return; }
-	if (S[G.wtime] > 0) { if (--S[G.wtime] === 0) { S[G.tut]++; const n = S[G.tut]; S[G.tutn] = n === 5 || n === 6 ? sumStat(STAT.throws) : n === 7 ? sumStat(STAT.dodges) : 0; if (n === 6) { let c = 0; for (let i = NP; i < NE; i++) if (S[eb(i)] === T.prop) c = 1; if (!c && !S[eb(e0) + E.it]) spawnProp(PK.chair, px(280), px(50)); } if (n === 9) { S[G.wtime] = 0; ev('tutdone', px(380), px(40), px(50)); } } return; }
-	if (t === 6 && S[G.tick] % 200 === 0) { let c = 0; for (let i = NP; i < NE; i++) if (S[eb(i)] === T.prop) c = 1; if (!c && !S[eb(e0) + E.it]) spawnProp(PK.chair, px(280), px(50)); }
-	if (ok) { S[G.wtime] = t === 3 ? 1 : 34; ev('tutok', S[eb(e0) + X], px(70), S[eb(e0) + Z], t); }
+	if (t > TUTORIAL.steps.length) { if (++S[G.wtime] > 100) { S[G.tut] = 0; S[G.room] = 0; return startRoom(); } return; }
+	for (let i = 0; i < NP; i++) { if (!S[pb(i)]) continue; const e = eb(i), mv = S[e + SS] === ST.attack ? MOVES[S[e + E.mv]] : null;
+		if (t === 1) ok ||= S[pb(i) + P.combo] >= 3; else if (t === 2) ok ||= mv && mv.grp === 1; else { S[pb(i) + P.meter] = max(S[pb(i) + P.meter], SEG); ok ||= mv && mv.rank === 4 && mv.str === 3; } }
+	if (S[G.wtime] > 0) { if (--S[G.wtime] === 0 && ++S[G.tut] > TUTORIAL.steps.length) ev('tutdone', px(380), px(40), px(50)); return; }
+	if (ok) { S[G.wtime] = 40; ev('tutok', S[eb(e0) + X], px(70), S[eb(e0) + Z], t); }
 }
 
 // ---- after a floor
@@ -154,19 +154,19 @@ function offer(i) { const p = pb(i), a = []; while (a.length < 3) { const k = ra
 function offerAll() { S[G.scene] = SC.shop; S[G.wtime] = 0; for (let i = 0; i < NP; i++) if (S[pb(i)]) offer(i); const a = []; while (a.length < 6) { const k = rnd(SHOP.length); if (!a.includes(k)) a.push(k); } a.forEach((k, n) => (S[P0shop + n] = k)); ev('shop', 0, 0, 0); }
 const P0shop = pb(0) + SHOP0;
 const hit = (i, b) => S[pb(i) + P.inp] & b && !(S[pb(i) + P.prv] & b);
-const confirm = (i) => hit(i, B.light) || hit(i, B.jump) || hit(i, B.start);
+const confirm = (i) => hit(i, B.weak) || hit(i, B.jump) || hit(i, B.start);
 function allReady(limit) { let all = 1; for (let i = 0; i < NP; i++) if (S[pb(i)] && !S[pb(i) + P.ready]) all = 0; return all || ++S[G.wtime] > limit; }
 function shopStep() {
 	for (let i = 0; i < NP; i++) {
 		const p = pb(i); if (!S[p] || S[p + P.ready]) continue; const n = S[p + P.sel] ? 7 : 3; let c = S[p + P.cur];
 		if (hit(i, B.L)) c--; if (hit(i, B.R)) c++; if (S[p + P.sel] && hit(i, B.U)) c -= 3; if (S[p + P.sel] && hit(i, B.D)) c = c >= 3 ? 6 : c + 3; c = c < 0 ? (S[p + P.sel] ? 0 : n - 1) : c >= n ? (S[p + P.sel] ? n - 1 : 0) : c; if (c !== S[p + P.cur]) { S[p + P.cur] = c; ev('ui', 0, 0, 0, i, 0); }
-		if (S[p + P.sel] && hit(i, B.heavy | B.dodge) && (hit(i, B.heavy) || hit(i, B.dodge))) { S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); continue; }
+		if (S[p + P.sel] && hit(i, B.medium | B.dodge) && (hit(i, B.medium) || hit(i, B.dodge))) { S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); continue; }
 		if (!confirm(i)) continue;
 		if (!S[p + P.sel]) { addPerk(i, S[p + OFFER0 + c]); ev('perk', 0, 0, 0, S[p + OFFER0 + c], i); S[p + P.sel] = 1; S[p + P.cur] = 6; continue; }
 		if (c === 6) { S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); continue; }
 		const k = S[P0shop + c], q = SHOP[k], e = eb(i); if (!q || k < 0 || S[G.money] < q.cost) { ev('ui', 0, 0, 0, i, 3); continue; }
 		S[G.money] -= q.cost; S[p + P.buys] += q.cost; ev('buy', 0, 0, 0, k, i);
-		if (q.id === 'perk') { const r = randPerk(i); addPerk(i, r); ev('perk', 0, 0, 0, r, i); S[P0shop + c] = -1; } else if (q.id === 'heal') { S[e + HP] = S[e + MHP]; S[p + P.meter] = max(S[p + P.meter], 500); } else if (q.id === 'sick') { S[G.lives]++; S[P0shop + c] = -1; } else if (q.id === 'armor') S[e + E.ar] = 60; else if (q.id === 'item') { S[e + E.it] = PK.club + 1; S[e + E.iu] = 12; } else if (q.id === 'round') { for (let j = 0; j < NP; j++) if (S[pb(j)]) S[eb(j) + HP] = S[eb(j) + MHP]; } else if (q.id === 'coffee') S[p + P.meter] = 1000; else if (q.id === 'bribe') { S[G.env] = i + 1; }
+		if (q.id === 'perk') { const r = randPerk(i); addPerk(i, r); ev('perk', 0, 0, 0, r, i); S[P0shop + c] = -1; } else if (q.id === 'heal') { S[e + HP] = S[e + MHP]; S[p + P.meter] = max(S[p + P.meter], SEG); } else if (q.id === 'sick') { S[G.lives]++; S[P0shop + c] = -1; } else if (q.id === 'armor') S[e + E.ar] = 60; else if (q.id === 'item') { S[e + E.it] = PK.club + 1; S[e + E.iu] = 12; } else if (q.id === 'round') { for (let j = 0; j < NP; j++) if (S[pb(j)]) S[eb(j) + HP] = S[eb(j) + MHP]; } else if (q.id === 'coffee') S[p + P.meter] = FULL; else if (q.id === 'bribe') { S[G.env] = i + 1; }
 	}
 	if (allReady(60 * 75)) {
 		for (let i = 0; i < NP; i++) { const p = pb(i); if (S[p] && !S[p + P.sel]) addPerk(i, S[p + OFFER0]); if (S[p]) S[eb(i) + HP] = max(S[eb(i) + HP], div(S[eb(i) + MHP] * 70, 100)); }
@@ -183,12 +183,12 @@ function voteStep() {
 	if (allReady(60 * 20)) { let a = 0, b = 0; for (let i = 0; i < NP; i++) { const v = S[pb(i) + P.vote]; if (S[pb(i)] && v === 1) a++; else if (S[pb(i)] && v === 2) b++; } S[G.route] = a === b ? rnd(2) : a > b ? 0 : 1; nextFloor(0); ev('ding', 0, 0, 0); startFloor(0); }
 }
 function storyStep() {
-	const lines = STORY[STORYKEYS[S[G.story]]], t = ++S[G.wtime]; let go = 0, skip = 0; for (let i = 0; i < NP; i++) if (S[pb(i)]) { if (t > 6 && confirm(i)) go = 1; if (t > 6 && (hit(i, B.heavy) || hit(i, B.dodge))) skip = 1; }
+	const lines = STORY[STORYKEYS[S[G.story]]], t = ++S[G.wtime]; let go = 0, skip = 0; for (let i = 0; i < NP; i++) if (S[pb(i)]) { if (t > 6 && confirm(i)) go = 1; if (t > 6 && (hit(i, B.medium) || hit(i, B.dodge))) skip = 1; }
 	if (t > 130 + lines[S[G.line]][1].length * 3) go = 1; if (skip) S[G.line] = lines.length; else if (go) S[G.line]++; if (go || skip) { S[G.wtime] = 0; if (S[G.line] >= lines.length) { S[G.line] = 0; after(S[G.clock]); } }
 }
 // ---- the end
 function chooseStep() {
-	for (let i = 0; i < NP; i++) { const p = pb(i); if (!S[p] || S[p + P.ready] || S[G.wtime] < 30) continue; if (hit(i, B.light)) { S[p + P.choice] = 1; S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); } else if (hit(i, B.heavy)) { S[p + P.choice] = 2; S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); } }
+	for (let i = 0; i < NP; i++) { const p = pb(i); if (!S[p] || S[p + P.ready] || S[G.wtime] < 30) continue; if (hit(i, B.weak)) { S[p + P.choice] = 1; S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); } else if (hit(i, B.medium)) { S[p + P.choice] = 2; S[p + P.ready] = 1; ev('ui', 0, 0, 0, i, 2); } }
 	if (!allReady(60 * 40) || S[G.wtime] < 30) { S[G.wtime] += S[G.wtime] < 30 ? 1 : 0; return; }
 	let takers = 0, n = 0, who = 0; for (let i = 0; i < NP; i++) if (S[pb(i)]) { n++; if (S[pb(i) + P.choice] === 2) { takers++; who = i; } }
 	if (n === 1) return finish(takers ? 6 : 5, takers ? 'soloTake' : 'soloSplit'); if (!takers) return finish(1, 'split');
@@ -196,7 +196,7 @@ function chooseStep() {
 }
 function brawl() { // friends, settling it
 	for (let i = NP; i < NE; i++) S.fill(0, eb(i), eb(i) + ES); S[G.t4] = 1; S[G.boss] = 0; S[G.scene] = SC.fight; S[G.wave] = 1; S[G.wn] = 99; S[G.rtime] = 60 * 90; scatter('vase 2,chair 3,desk 1', 860, 90); let n = 0;
-	for (let i = 0; i < NP; i++) if (S[pb(i)]) { setupBody(i, px(100 + n * 140), px(20 + n * 24)); const e = eb(i); S[e + E.tm] = S[G.taker] ? (S[G.taker] === i + 1 ? 5 : 0) : 10 + i; if (S[G.taker] === i + 1) { S[e + MHP] = S[e + HP] = div(S[e + MHP] * (80 + 45 * (S[G.nstart] - 1)), 100); S[pb(i) + P.meter] = 1000; } n++; }
+	for (let i = 0; i < NP; i++) if (S[pb(i)]) { setupBody(i, px(100 + n * 140), px(20 + n * 24)); const e = eb(i); S[e + E.tm] = S[G.taker] ? (S[G.taker] === i + 1 ? 5 : 0) : 10 + i; if (S[G.taker] === i + 1) { S[e + MHP] = S[e + HP] = div(S[e + MHP] * (80 + 45 * (S[G.nstart] - 1)), 100); S[pb(i) + P.meter] = FULL; } n++; }
 	S[G.cam] = px(100); S[G.env] = S[G.taker] || 0; ev('round', 0, 0, 0, 1);
 }
 function brawlStep() {
@@ -211,13 +211,13 @@ function gameOver() {
 	if (up) { S[G.over] = 0; return; } if (can) return; if (++S[G.over] < 150) return; S[G.over] = 0; S[G.end] = 9; S[G.scene] = SC.over; S[G.wtime] = 0; clearReady(); ev('gameover', 0, 0, 0);
 }
 export const canRetry = (s) => s[G.end] === 9 && s[G.mode] !== MODE.endless && s[G.retry] < DIFFS[s[G.diff]].retries;
-function overStep() { // after a defeat: light tries the floor again, heavy gives up
-	if (S[G.done]) return; if (++S[G.wtime] < 40) return; for (let i = 0; i < NP; i++) { if (!S[pb(i)]) continue; if (canRetry(S) && confirm(i)) { S[G.retry]++; S[G.mark]++; S[G.end] = 0; S[G.money] >>= 1; S[G.lives] = max(1, DIFFS[S[G.diff]].lives - 1); S[G.env] = 0; S[G.tut] = 0; for (let j = 0; j < NP; j++) if (S[pb(j)]) { S[pb(j) + P.dead] = 0; S[eb(j) + HP] = S[eb(j) + MHP]; } startFloor(2); return; } if (canRetry(S) ? hit(i, B.heavy) : confirm(i)) { S[G.done] = 1; return; } }
+function overStep() { // after a defeat: weak tries the floor again, medium gives up
+	if (S[G.done]) return; if (++S[G.wtime] < 40) return; for (let i = 0; i < NP; i++) { if (!S[pb(i)]) continue; if (canRetry(S) && confirm(i)) { S[G.retry]++; S[G.mark]++; S[G.end] = 0; S[G.money] >>= 1; S[G.lives] = max(1, DIFFS[S[G.diff]].lives - 1); S[G.env] = 0; S[G.tut] = 0; for (let j = 0; j < NP; j++) if (S[pb(j)]) { S[pb(j) + P.dead] = 0; S[eb(j) + HP] = S[eb(j) + MHP]; } startFloor(2); return; } if (canRetry(S) ? hit(i, B.medium) : confirm(i)) { S[G.done] = 1; return; } }
 }
 // ---- versus
 function startRound(n) {
 	const q = ARENAS[S[G.arena]]; for (let i = NP; i < NE; i++) S.fill(0, eb(i), eb(i) + ES); S[G.round] = n; S[G.rtime] = 60 * 75; S[G.rw] = px(q.w); S[G.cam] = px((q.w - VIEW) >> 1); S[G.scroll] = q.scroll || 0; S[G.scene] = SC.versus; S[G.wtime] = 0; S[G.winner] = 0; S[G.t2] = 0; S[G.env] = 0; S[G.floor] = 0; let c = 0; const k = nplay();
-	for (let i = 0; i < NP; i++) if (S[pb(i)]) { const side = c & 1; setupBody(i, px(side ? q.w / 2 + 110 + (c >> 1) * 70 : q.w / 2 - 110 - (c >> 1) * 70), px(k > 2 ? 26 + (c >> 1) * 50 : 54)); S[eb(i) + E.fc] = side ? -1 : 1; S[pb(i) + P.meter] = min(S[pb(i) + P.meter], 500); c++; }
+	for (let i = 0; i < NP; i++) if (S[pb(i)]) { const side = c & 1; setupBody(i, px(side ? q.w / 2 + 110 + (c >> 1) * 70 : q.w / 2 - 110 - (c >> 1) * 70), px(k > 2 ? 26 + (c >> 1) * 50 : 54)); S[eb(i) + E.fc] = side ? -1 : 1; S[pb(i) + P.meter] = min(S[pb(i) + P.meter], SEG); c++; }
 	scatter(q.props, q.w, 60); for (const [h, x, a] of q.hz) spawnHaz(HAZ[h], px(x), px(54), a || 0); for (const x of q.glass || []) spawnProp(PK.glass, px(x), px(54)); ev('round', 0, 0, 0, n);
 }
 function versusStep() {
@@ -229,6 +229,7 @@ function versusStep() {
 
 // ---- one tick
 function fight() {
+	for (let i = 0; i < NP; i++) if (S[pb(i)]) hands(i);
 	if (S[G.freeze] > 0) { S[G.freeze]--; for (let i = 0; i < NP; i++) S[pb(i) + P.prv] = S[pb(i) + P.inp]; return; }
 	if (S[G.slow] > 0) { S[G.slow]--; if (S[G.slow] % 3) return; }
 	S[G.floort]++; if (S[G.combot] > 0 && --S[G.combot] === 0) S[G.combo] = 0;

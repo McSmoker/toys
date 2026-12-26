@@ -1,0 +1,57 @@
+import { m } from '../make.js';
+// Longest reach of all. A hit she blocks or answers makes her next special the heavy one, for nothing.
+export default { id: 'octavia', name: 'Octavia', job: 'Legal', type: 'tech', hp: 180, walk: 18, run: 35, jump: 55, w: 1, cost: 60, prop: 'umbrella', appeal: 1, lift: 14, jcup: 8, dash: { v: 58, z: 16, len: 15, iv: 12, an: 'guard' },
+	rule: 'A block or counter that works makes the next special the heavy one, for free.',
+	how: 'Keep them at the end of the umbrella. Let them hit your guard, then send the bill.',
+	ai: { far: ['FJ', 'FK'], mid: ['FJ', 'FK', 'BJ'], crowd: ['DK', 'BK', 'FK'], up: ['DJ', 'jump J K', 'FJ'] },
+	combos: [
+		{ n: 'Exhibit A', seq: 'guard J J K FL', pow: 0 },
+		{ n: 'Due Process', seq: 'guard J K L DL', pow: 0 },
+		{ n: 'Counterclaim', seq: 'BJ counter J K FL', pow: 0 },
+		{ n: 'Landmark Case', seq: 'BK counter jump J J K FL', pow: 0 }],
+	moves: {
+		W1: m('Point One', 'poke', 5, 3, 8, [0, 68, 22, 52], 5, 'L', 8, 0, { v: [[3, 10]] }),
+		W2: m('Point Two', 'pokel', 5, 3, 9, [0, 72, 4, 40], 5, 'L', 8, 0, { v: [[3, 14]] }),
+		W3: m('Point Three', 'poke', 6, 3, 10, [0, 76, 22, 56], 6, 'L', 8, 0, { v: [[3, 22]] }),
+		WE: m('Therefore', 'lunge', 9, 5, 18, [4, 92, 14, 52], 11, 'K', 66, 30, { v: [[6, 48]], hs: 4 }),
+		M1: m('Cross Examine', 'poleswing', 9, 5, 14, [0, 74, 14, 64], 10, 'H', 10, 0, { z: 20, hs: 2, v: [[4, 18]] }),
+		H1: m('Sentence', 'overhead', 13, 5, 20, [0, 78, 0, 78], 16, 'S', 14, -60, { z: 20, hs: 6, v: [[7, 24]] }),
+		HU: m('Overruled', 'polevault', 8, 6, 18, [0, 60, 4, 92], 8, 'U', 6, 72, { hs: 3, jc: 1 }),
+		BK: m('Rebuttal', 'poke', 6, 4, 13, [4, 70, 20, 52], 8, 'H', 30, 0, {}),
+		RW: m('Precedent', 'lunge', 6, 9, 14, [4, 80, 14, 50], 10, 'K', 48, 30, { v: [[1, 56], [14, 16]] }),
+		RH: m('Vault', 'polevault', 8, 12, 14, [0, 52, 0, 62], 11, 'U', 20, 60, { v: [[3, 46, 44]] }),
+		AW1: m('Appeal', 'airpoke', 5, 6, 7, [0, 66, -12, 42], 5, 'L', 9, 22, { air: 1 }),
+		AW2: m('Second Appeal', 'airpoke', 5, 6, 7, [0, 68, -12, 46], 5, 'L', 9, 24, { air: 1 }),
+		AM: m('Supreme Court', 'poleswing', 6, 6, 9, [-10, 68, -6, 60], 8, 'L', 10, 28, { air: 1, hs: 1 }),
+		AH: m('Gavel', 'axe', 8, 8, 11, [0, 62, -24, 54], 12, 'S', 16, -72, { air: 1, hs: 5 }),
+		AT: m('Overturned', 'slam', 5, 5, 15, [0, 52, -18, 60], 16, 'S', 20, -90, { hs: 6 }),
+		PM: m('Fine Print', 'knee', 5, 3, 9, [0, 34, 10, 50], 5, 'N', 0, 0, {}),
+		TF: m('Dismissed', 'throwf', 10, 2, 14, [], 13, 'K', 94, 42, {}),
+		TB: m('Settled Out of Court', 'throwb', 11, 2, 14, [], 13, 'K', 92, 46, {}),
+		TS: m('Binding Agreement', 'slam', 16, 3, 18, [], 19, 'S', 8, -70, { wv: 44 }),
+		SU: m('Class Action', 'barrage', 14, 72, 24, [4, 130, 0, 80], 6, 'L', 4, 6, { rh: 5, z: 36, i: [0, 96], fin: ['W', 32, 110, 50], pr: [[24, 'paper', 24, 60, 70, 10], [44, 'paper', 24, 40, 70, 0], [64, 'paper', 24, 70, 70, 20]] }),
+		DA: m('Side Bar', 'pokel', 5, 4, 13, [4, 66, 2, 36], 7, 'H', 16, 0, { v: [[1, 30]] }),
+		WK: m('Contempt', 'poleswing', 6, 8, 15, [-50, 60, 0, 54], 7, 'K', 50, 30, { i: [0, 14], z: 24 }),
+		F: [ // one very long stab, three walking stabs, the full reading of the charges
+			m('Cease & Desist', 'lunge', 8, 5, 22, [6, 122, 16, 52], 10, 'H', 14, 0, { v: [[6, 24]], hs: 3 }),
+			m('Cease & Desist: Second Notice', 'lunge', 9, 20, 22, [4, 104, 12, 56], 6, 'L', 26, 0, { v: [[6, 44], [30, 8]], rh: 6, drag: 120, fin: ['K', 9, 80, 34] }),
+			m('Cease & Desist: Final Notice', 'barrage', 10, 44, 22, [0, 126, 6, 80], 4, 'L', 12, 8, { v: [[6, 20]], rh: 4, z: 22, i: [0, 14], fin: ['W', 18, 110, 40] })],
+		B: [ // waits a moment, waits longer, objects to everything
+			m('Objection!', 'brace', 2, 20, 12, [], 0, 'N', 0, 0, { ctr: [2, 22] }),
+			m('Objection! Sustained', 'brace', 2, 38, 14, [], 0, 'N', 0, 0, { ctr: [2, 40] }),
+			m('Objection! To Everything', 'shout', 5, 30, 14, [-70, 80, 0, 80], 12, 'D', 10, 0, { ctr: [1, 34], z: 40, i: [0, 6], hs: 4 })],
+		C1: m('Riposte', 'lunge', 3, 6, 18, [-10, 110, 6, 60], 14, 'H', 16, 0, { v: [[1, 40]], hs: 6, i: [0, 8] }),
+		C2: m('Riposte: Damages', 'polevault', 3, 8, 18, [-20, 84, 0, 92], 15, 'U', 6, 78, { v: [[1, 30]], hs: 7, i: [0, 10], jc: 1 }),
+		C3: m('Riposte: Punitive Damages', 'polespin', 3, 24, 20, [-84, 96, 0, 84], 8, 'L', 4, 20, { rh: 5, z: 40, i: [0, 30], hs: 3, fin: ['W', 22, 110, 44] }),
+		D: [ // out backwards, over the top, up under the parasol and down on everybody
+			m('Loophole', 'polevault', 4, 9, 14, [-14, 62, 0, 74], 8, 'U', 8, 62, { v: [[2, -34, 40]], i: [0, 9], both: 1 }),
+			m('Loophole: Grandfather Clause', 'polevault', 5, 16, 14, [-24, 50, -4, 80], 10, 'U', 4, 66, { v: [[3, 50, 62]], i: [0, 12], cross: 1 }),
+			m('Loophole: Constitutional', 'polespin', 6, 46, 16, [-60, 66, -14, 60], 5, 'L', 4, 26, { v: [[3, 10, 66]], rh: 6, i: [0, 16], z: 30, land: 1, wv: 70, fin: ['K', 12, 70, 40] })],
+		aF: [
+			m('Cease & Desist, by air mail', 'airpoke', 6, 7, 11, [0, 104, -46, 34], 9, 'L', 12, 26, { hang: 12, hs: 2 }),
+			m('Cease & Desist, by courier', 'dive', 7, 30, 14, [0, 60, -24, 40], 12, 'S', 14, -70, { v: [[6, 50, -76]], land: 1, wv: 30, hs: 3 }),
+			m('Cease & Desist, by all means', 'airpoke', 8, 34, 12, [0, 116, -54, 50], 4, 'L', 8, 24, { hang: 30, rh: 5, float: 1, z: 22, fin: ['S', 16, 20, -90] })],
+		aB: [
+			m('Golden Parasol', 'float', 5, 26, 8, [-22, 28, -18, 18], 5, 'L', 10, 12, { v: [[3, 24, -8]], rh: 9, float: 1 }),
+			m('Golden Parasol: Drift', 'float', 5, 50, 8, [-22, 28, -18, 18], 5, 'L', 10, 14, { v: [[3, 34, -4]], rh: 9, float: 1 }),
+			m('Golden Parasol: Storm', 'polespin', 6, 44, 12, [-64, 68, -30, 50], 5, 'L', 6, 24, { v: [[3, 14, 10]], rh: 6, float: 1, z: 30, i: [0, 10], fin: ['K', 14, 70, 40] })] } };

@@ -7,7 +7,7 @@ import { FLOOR0, INK } from './stage.js';
 
 export const PCOL = ['#ff6a5a', '#58b8ff', '#ffd23e', '#8ce060'];
 export class Fx {
-	constructor() { this.p = []; this.txt = []; this.rings = []; this.shake = 0; this.flash = 0; this.flashCol = '#fff'; this.banner = null; this.calm = false; this.room = null; this.arcs = []; this.kick = 0; this.cut = null; this.toasts = []; }
+	constructor() { this.nopow = [0, 0, 0, 0]; this.p = []; this.txt = []; this.rings = []; this.shake = 0; this.flash = 0; this.flashCol = '#fff'; this.banner = null; this.calm = false; this.room = null; this.arcs = []; this.kick = 0; this.cut = null; this.toasts = []; }
 	clear() { this.p.length = 0; this.txt.length = 0; this.rings.length = 0; this.arcs.length = 0; }
 	add(o) { if (this.p.length > 420) this.p.shift(); this.p.push({ vx: 0, vy: 0, g: 0, l: 20, t: 0, s: 1, k: 'dot', c: '#fff', z: 0, ...o }); }
 	burst(n, x, y, z, sp, o, dir = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = sp * (0.4 + Math.random() * 0.8); this.add({ x, y, z, vx: Math.cos(a) * v + dir, vy: Math.sin(a) * v, ...o, l: (o.l || 18) * (0.6 + Math.random() * 0.7), c: Array.isArray(o.c) ? o.c[(Math.random() * o.c.length) | 0] : o.c }); } }
@@ -85,7 +85,12 @@ export class Fx {
 			case 'sickday': W.word('SICK DAY USED', x, 60, z, '#a0e8ff', { l: 80 }); W.toast(who(a) + ' came back on a sick day. ' + s[G.lives] + ' left.', '#a0e8ff'); break;
 			case 'search': W.word('YOINK', x, y + 40, z, '#ffd050', { sc: 2 }); W.toast(who(a) + " went through " + who(b) + "'s pockets.", '#ffd050'); break;
 			case 'wind': W.word('SECOND WIND', x, y + 40, z, '#80f080', { sc: 2 }); break;
-			case 'nocd': W.word('...', x, y + 10, z, '#a0a0b0', { l: 20 }); break;
+			case 'nopow': W.nopow[a] = 34; W.word('NO POWER', x, y + 10, z, '#ff7060', { l: 26 }); break;
+			case 'busy': W.word('...', x, y + 10, z, '#a0a0b0', { l: 20 }); break;
+			case 'spend': W.ring(x, y, z, 40, '#ffb030', 12); W.burst(8, x, y, z, 2.4, { k: 'line', c: ['#fff', '#ffb030'], l: 14 }); break;
+			case 'special': { const m = MOVES[b]; if (m.str > 1) W.ring(x, y, z, m.str === 3 ? 34 : 20, PCOL[a], 10); break; }
+			case 'rule': { const t = ['HOTFIX', '', 'BOING', '', 'CHAIN REACTION', 'APPEAL', '', 'FULL SPEED', ''][b]; if (t) W.word(t, x, y + 14, z, PCOL[a], { l: 34 }); break; }
+			case 'trap': W.ring(x, y, z, 26, '#a0e8ff', 14); break;
 			case 'taunt': W.word(['"PER MY LAST EMAIL"', '"LET\'S CIRCLE BACK"', '"QUICK QUESTION"', '"GOT A SEC?"'][(s[G.tick] >> 3) & 3], x, y + 20, z, '#fff4d8', { l: 60 }); break;
 			case 'wave0': break;
 			case 'clear': W.say('CLEAR', '', 50); break;
@@ -93,7 +98,7 @@ export class Fx {
 			case 'round': W.say(s[G.t4] ? 'SETTLE IT' : 'ROUND ' + a, '', 90, '#ffd050'); break;
 			case 'fight': W.say('FIGHT!', '', 40, '#ff6050'); break;
 			case 'roundend': W.say(a ? who(a - 1).toUpperCase() + ' WINS' : 'DRAW', '', 150); break;
-			case 'tutok': W.word(['', 'GOOD', 'NICE', 'UP HE GOES', 'JUGGLED!', 'BYE DAVE', 'HR WILL HEAR OF THIS', 'SMOOTH', 'SPECIAL!'][a] || 'GOOD', x, y + 20, z, '#80f080', { sc: 2, l: 60 }); break;
+			case 'tutok': W.word(['', 'GOOD', 'SMOOTH', 'THAT COST YOU'][a] || 'GOOD', x, y + 20, z, '#80f080', { sc: 2, l: 60 }); break;
 			case 'tutdone': W.say("THAT'S IT", 'You are fully trained. Good luck.', 110, '#80f080'); break;
 			case 'perk': W.toast(who(b) + ' took ' + PERKS[a].name + '.', PCOL[b]); break;
 			case 'buy': W.toast(who(b) + ' bought ' + SHOP[a].name + ' for ' + SHOP[a].cost + '.', PCOL[b]); break;
@@ -113,7 +118,7 @@ export class Fx {
 	}
 	crack(x, y, right) { const R = this.room; if (!R || R.scroll) return; const g = R.wall.getContext('2d'), wx = right ? x + 10 : x - 10; g.fillStyle = INK; for (let i = 0; i < 9; i++) { let a = Math.random() * 6.28, px = wx, py = FLOOR0 - 34 - y; for (let n = 0; n < 6 + Math.random() * 12; n++) { px += Math.cos(a) * 2; py += Math.sin(a) * 2; a += Math.random() - 0.5; g.fillRect(px | 0, py | 0, 2, 1); } } }
 
-	tick() {
+	tick() { for (let i = 0; i < 4; i++) if (this.nopow[i] > 0) this.nopow[i]--;
 		this.shake *= 0.84; if (this.shake < 0.3) this.shake = 0; if (this.flash > 0) this.flash--; this.kick *= 0.7;
 		for (const q of this.p) { q.t++; q.x += q.vx; q.y += q.vy; q.vy -= q.g; if (q.up) q.y += q.up; if (!q.g) { q.vx *= 0.9; q.vy *= 0.9; } else q.vx *= 0.985; if (q.y < 0) { q.y = 0; if (q.stay) { this.settle(q); q.t = 999; } else { q.vy *= -0.4; q.vx *= 0.6; } } }
 		this.p = this.p.filter((q) => q.t < q.l); for (const l of [this.txt, this.rings, this.arcs, this.toasts]) for (const q of l) q.t++; this.txt = this.txt.filter((q) => q.t < q.l); this.rings = this.rings.filter((q) => q.t < q.l); this.arcs = this.arcs.filter((q) => q.t < 9); this.toasts = this.toasts.filter((q) => q.t < 150); if (this.banner && ++this.banner.t > this.banner.l) this.banner = null; if (this.cut && ++this.cut.t > 58) this.cut = null;

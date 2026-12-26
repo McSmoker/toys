@@ -1,0 +1,55 @@
+import { m } from '../make.js';
+// On skates. Speed builds up, never quite goes away, and hits harder.
+export default { id: 'juno', name: 'Juno', job: 'Mailroom', type: 'fast', hp: 170, walk: 24, run: 50, jump: 56, w: 0, cost: 90, momentum: 1, shove: 90, wz: 12, lift: 15, jcup: 8, airctl: 26, airsp: 2, dash: { v: 66, z: 24, len: 15, iv: 9, an: 'slide', fwd: 1, special: 5 },
+	rule: 'Never quite stops: speed builds up, and speed is damage.',
+	how: 'Take a run-up. At full speed a dash cuts any special short, so the next hit is already on its way.',
+	ai: { far: ['FJ', 'FK'], mid: ['FJ dash J K', 'FK', 'K DJ'], crowd: ['FK', 'BJ', 'FJ dash FK'], up: ['DJ', 'jump J J K', 'FJ'] },
+	combos: [
+		{ n: 'Last Mile', seq: 'run J J K FJ dash J K DJ jump J J K', set: { gap: 110 } },
+		{ n: 'Next-Day', seq: 'FJ dash J J K L DJ dash J J K DK' },
+		{ n: 'Sorting Office', seq: 'run J J J K DK', set: { gap: 110 } },
+		{ n: 'Signed For', seq: 'run FJ J J K L DJ BK DK', set: { gap: 110 } }],
+	moves: {
+		W1: m('Stamp', 'jab', 4, 3, 7, [-14, 42, 22, 54], 4, 'L', 10, 0, { v: [[1, 24]] }),
+		W2: m('Seal', 'elbow', 4, 3, 7, [-14, 42, 20, 54], 4, 'L', 10, 0, { v: [[1, 28]] }),
+		W3: m('Sort', 'spinkick', 5, 5, 8, [-20, 46, 14, 58], 5, 'L', 10, 0, { v: [[1, 28]], z: 18 }),
+		W4: m('Deliver', 'lowkick', 4, 3, 9, [-14, 46, 4, 44], 5, 'L', 10, 0, { v: [[1, 30]] }),
+		WE: m('Express', 'shoulder', 6, 8, 14, [0, 44, 8, 54], 10, 'K', 56, 34, { v: [[2, 62]], hs: 3 }),
+		M1: m('Low Rate', 'slide', 6, 7, 11, [-14, 48, 0, 34], 8, 'H', 18, 0, { v: [[1, 48]], z: 16, hs: 1 }),
+		H1: m('Fragile', 'overhead', 10, 4, 17, [-14, 56, 2, 74], 14, 'S', 20, -60, { v: [[4, 46]], hs: 5 }),
+		HU: m('Airmail', 'flipkick', 6, 6, 16, [-14, 44, 4, 86], 8, 'U', 14, 74, { v: [[3, 26]], hs: 3, jc: 1 }),
+		BK: m('Return Address', 'backkick', 5, 4, 12, [2, 48, 12, 50], 8, 'H', 26, 0, { v: [[3, 30]] }),
+		RW: m('First Class', 'dashpunch', 3, 12, 9, [0, 44, 14, 54], 7, 'H', 34, 0, { v: [[1, 66], [14, 44]], as: 1 }),
+		RH: m('Overnight', 'ball', 5, 20, 12, [-14, 36, 0, 50], 9, 'U', 26, 62, { v: [[1, 74], [24, 40]], z: 18, jc: 1, as: 2 }),
+		AW1: m('Par Avion', 'airkick', 4, 7, 5, [0, 44, -6, 48], 5, 'L', 16, 22, { air: 1 }),
+		AW2: m('Second Post', 'spinkick', 4, 7, 6, [-20, 44, -2, 56], 5, 'L', 16, 24, { air: 1, z: 18 }),
+		AM: m('Forwarding', 'flykick', 5, 8, 8, [0, 48, -12, 44], 8, 'L', 20, 26, { air: 1, hs: 1 }),
+		AH: m('Dead Drop', 'axe', 6, 8, 9, [0, 44, -20, 48], 10, 'S', 20, -70, { air: 1, hs: 4 }),
+		AT: m('Drop Off', 'slam', 4, 5, 13, [0, 42, -18, 58], 15, 'S', 34, -90, { hs: 6 }),
+		PM: m('Rubber Stamp', 'headbutt', 4, 3, 7, [0, 34, 10, 50], 4, 'N', 0, 0, {}),
+		TF: m('Send', 'throwf', 8, 2, 12, [], 12, 'K', 110, 36, {}),
+		TB: m('Reply All', 'throwb', 14, 3, 12, [], 13, 'K', 100, 44, { wv: 50 }),
+		TS: m('Drop Box', 'slam', 15, 3, 15, [], 17, 'S', 14, -70, { wv: 42 }),
+		SU: m('Bulk Mail', 'whirl', 10, 84, 20, [-40, 48, 0, 78], 7, 'K', 40, 50, { rh: 8, z: 40, i: [0, 110], v: [[10, 100]], bounceoff: 1, fin: ['W', 28, 110, 50], pr: [[24, 'parcel', 0, 60, -20, 30], [44, 'parcel', 0, 60, 20, 30], [64, 'parcel', 0, 60, -20, 30]] }),
+		DA: m('Drift', 'slide', 4, 6, 10, [0, 44, 0, 34], 7, 'H', 24, 0, { v: [[1, 56]], as: 1 }),
+		WK: m('Resend', 'spin', 5, 8, 13, [-36, 40, 0, 50], 6, 'K', 48, 30, { i: [0, 13], z: 22 }),
+		F: [ // into them, through them, there and back through all of them
+			m('Rush Delivery', 'shoulder', 5, 10, 19, [-14, 46, 4, 58], 9, 'H', 34, 0, { v: [[2, 74], [15, 34]], hs: 2 }),
+			m('Rush Delivery: Same Day', 'dashpunch', 7, 18, 19, [-12, 46, 2, 60], 6, 'L', 6, 26, { v: [[3, 104], [25, 44]], rh: 6, z: 18, i: [2, 14], cross: 1 }),
+			m('Rush Delivery: Round Trip', 'shoulder', 8, 52, 16, [-16, 50, 0, 66], 6, 'L', 8, 26, { v: [[3, 116], [34, -116], [60, -30]], rh: 5, z: 30, i: [0, 14], ar: [4, 60], fin: ['K', 14, 60, 54] })],
+		B: [ // one left behind, three along the way, one very big one
+			m('Parcel Bomb', 'throwitem', 5, 2, 12, [], 0, 'N', 0, 0, { pr: [[5, 'mine', -8, 10, -6, 6]], v: [[1, 40]] }),
+			m('Parcel Bomb: Multipack', 'slide', 5, 20, 12, [0, 40, 0, 30], 6, 'H', 24, 0, { pr: [[6, 'mine', -10, 8, -4, 4], [14, 'mine', -10, 8, -4, 4], [22, 'mine', -10, 8, -4, 4]], v: [[1, 58], [26, 40]] }),
+			m('Parcel Bomb: Oversized', 'throwb', 8, 3, 14, [], 0, 'N', 0, 0, { pr: [[8, 'mineh', -4, 14, 0, 6]], v: [[1, 10], [9, 90]], i: [0, 22] })],
+		D: [ // flicks them up, takes them up, grinds along the top of everybody
+			m('Kickflip', 'flipkick', 4, 6, 20, [-14, 44, 0, 80], 7, 'U', 18, 72, { v: [[2, 34]], hs: 3, jc: 1, both: 1 }),
+			m('Kickflip: 360', 'flipkick', 5, 16, 18, [-12, 44, 0, 84], 4, 'U', 16, 62, { v: [[3, 34, 58]], rh: 5, i: [0, 8], jc: 1 }),
+			m('Kickflip: 900', 'whirl', 6, 34, 18, [-34, 52, -8, 90], 4, 'U', 20, 48, { v: [[3, 54, 70]], rh: 5, z: 26, i: [0, 14], fin: ['S', 16, 30, -90], jc: 1 })],
+		aF: [
+			m('Rush Delivery, air freight', 'flykick', 4, 14, 8, [0, 46, -12, 46], 8, 'L', 20, 24, { v: [[2, 86, -10]] }),
+			m('Rush Delivery, drop shipping', 'dive', 5, 30, 10, [-8, 44, -18, 42], 11, 'S', 26, -70, { v: [[3, 76, -76]], land: 1, wv: 34, hs: 2 }),
+			m('Rush Delivery, red eye', 'shoulder', 6, 34, 10, [-16, 50, -14, 58], 5, 'L', 18, 26, { v: [[4, 112, 20]], rh: 5, z: 26, drag: 110, float: 1, i: [0, 10], fin: ['W', 14, 100, 30] })],
+		aB: [
+			m('Parcel Bomb, dropped', 'cast', 5, 2, 9, [], 0, 'N', 0, 0, { hang: 22, pr: [[5, 'mine', -4, 8, 0, -40]] }),
+			m('Parcel Bomb, scattered', 'cast', 5, 12, 9, [], 0, 'N', 0, 0, { hang: 32, pr: [[5, 'mine', 6, 8, 20, -30], [10, 'mine', -4, 8, 0, -40], [15, 'mine', -10, 8, -24, -30]] }),
+			m('Parcel Bomb, air drop', 'cast', 7, 3, 12, [], 0, 'N', 0, 0, { hang: 50, pr: [[7, 'mineh', 10, 0, 10, -60]] })] } };

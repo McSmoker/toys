@@ -1,0 +1,1048 @@
+:root {
+	--bg: #16130f;
+	--bg2: #221c16;
+	--ink: #f3ece0;
+	--muted: #b3a896;
+	--felt: #1f6b47;
+	--felt-dark: #0f3d28;
+	--rail: #4a2f1c;
+	--gold: #e8b64c;
+	--red: #c8333a;
+	--blue: #3d6fd1;
+	--card: #fbf8f1;
+	--radius: 12px;
+	/* UI scale for big screens, set from the window size by js/ui.js: the layout is drawn for
+	   ~1250×850 and zoomed up from there, never down (small screens have their own layout). */
+	--ui: 1;
+	color-scheme: dark;
+}
+.game, .lobby, .overlay > *, .coin-flip { zoom: var(--ui); }
+
+* { box-sizing: border-box; }
+.px { image-rendering: pixelated; }
+[hidden] { display: none !important; }
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 70%);
+	color: var(--ink);
+	font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	padding: env(safe-area-inset-top, 0) 16px env(safe-area-inset-bottom, 0);
+}
+
+button, .button {
+	font: inherit;
+	color: var(--ink);
+	background: #3a3128;
+	border: 1px solid #5a4c3e;
+	border-radius: 999px;
+	padding: 0.55em 1.2em;
+	cursor: pointer;
+	text-decoration: none;
+	display: inline-block;
+	transition: background 0.15s, transform 0.05s;
+}
+button:hover:not(:disabled), .button:hover { background: #4a3f33; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary, .button.primary { background: var(--gold); border-color: var(--gold); color: #241a08; font-weight: 600; }
+button.primary:hover:not(:disabled), .button.primary:hover { background: #f2c562; }
+button.small { padding: 0.3em 0.8em; font-size: 0.85em; }
+
+input, select {
+	font: inherit;
+	color: var(--ink);
+	background: #0e0c0a;
+	border: 1px solid #5a4c3e;
+	border-radius: 8px;
+	padding: 0.55em 0.7em;
+	width: 100%;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- lobby ---------- */
+
+/* The station at night: the town behind, the train you pick your look in, your ticket on the platform.
+   Centred in the window; js/ui.js zooms it to fit, so it never needs a scroll bar. */
+body:has(> #lobby:not([hidden])) {
+	display: grid;
+	align-content: center;
+	overflow-x: clip;
+	background: linear-gradient(#0d1026, #241a3d 45%, #3a2145) fixed;
+}
+.lobby { position: relative; width: 100%; max-width: 1120px; margin: 0 auto; padding-block: 14px 10px; }
+.lobby h1 { position: relative; z-index: 1; margin: 0; line-height: 0; text-align: center; }
+.lobby h1 .neon { width: min(100%, 480px); height: auto; filter: drop-shadow(0 0 6px #ffd84a) drop-shadow(0 0 18px #ff5fa0aa); }
+.sub { position: relative; z-index: 1; color: #e6dcef; text-align: center; font-size: 1.15em; margin: 6px 0 22px; text-shadow: 0 1px 3px #0d1026; }
+
+.station { position: relative; padding-bottom: 30px; }
+/* Drawn by js/lobby-town.js, one canvas pixel to 4 px. It stands on the track and runs up past the top. */
+.lobby-town { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); image-rendering: pixelated; pointer-events: none; }
+.coach {
+	position: relative;
+	min-width: 0;
+	margin: 0;
+	padding: 12px 18px 16px;
+	border: 0;
+	background: linear-gradient(#b8323a 0 74%, #f0d9a8 74% 78%, #8a2230 78%);
+	box-shadow: 0 -8px 0 #2b2036, 0 -12px 0 #453352, 0 8px 0 #1b1420, inset 4px 0 0 #7a1d29, inset -4px 0 0 #7a1d29;
+}
+.coach legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; color: #ffe9bf; text-align: center; font: 700 20px/1.1 'Pixelify Sans', ui-monospace, monospace; }
+.looks { clear: both; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
+.look { display: block; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #ffe9bf; font-size: 0.9em; line-height: 1.2; }
+.look:hover:not(:disabled) { background: none; }
+/* The sprite stands in a window; the name is on the coach's side, under it. */
+.look .spr { --sz: 104px; margin-bottom: calc(var(--sz) * -0.14); }
+.look .pane { display: flex; justify-content: center; align-items: flex-end; height: 104px; overflow: hidden; border: 4px solid #5e1622; background: linear-gradient(#6b5570, #4c3b56); }
+.look:hover .pane { background: linear-gradient(#a8846a, #7d5f58); }
+.look.on .pane { border-color: #ffd84a; background: linear-gradient(#ffe9a8, #f2b95a); box-shadow: 0 0 18px #ffd84a99; }
+.look .who { display: block; margin-top: 12px; white-space: nowrap; }
+.look.on .who { color: #ffd84a; font-weight: 700; }
+/* The coaches either side, off to the edges of the window. */
+.coach.far { position: absolute; top: 0; bottom: 30px; width: 1120px; margin: 0; padding: 0; }
+.coach.far.left { right: calc(100% + 14px); }
+.coach.far.right { left: calc(100% + 14px); }
+.coach.far::before { content: ''; position: absolute; inset: 42px 18px auto; height: 104px; background: repeating-linear-gradient(90deg, #5e1622 0 4px, #c58a55 4px 95px, #5e1622 95px 99px, #0000 99px 109px); }
+/* Wheels and rail, the full width of the window; the shadow is the platform, down to the bottom of it. */
+.track {
+	position: absolute;
+	inset: auto -100vw 0;
+	height: 30px;
+	background:
+		linear-gradient(#0000 22px, #8d8398 22px 26px, #4a4052 26px),
+		radial-gradient(circle at 50% 12px, #8d8398 0 4px, #2b2036 4.5px 11px, #0000 11.5px) 50% 0 / 70px 30px,
+		#1b1420;
+	box-shadow: 0 calc(100vh + 30px) 0 100vh #2c2433;
+	clip-path: inset(0 0 -200vh);
+	z-index: -1;
+}
+.station, .ticket { z-index: 0; }
+
+.ticket {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1fr 1fr 1fr;
+	margin-top: 26px;
+	color: #2f2118;
+	background: #f3e4c3;
+	border-block: 6px solid #c8333a;
+}
+.stub { display: flex; flex-direction: column; min-width: 0; padding: 16px 26px 20px; }
+.stub + .stub { border-left: 3px dashed #b79b6c; }
+.stub h2 { margin: 0 0 10px; font: 700 23px/1.1 'Pixelify Sans', ui-monospace, monospace; color: #a3242d; }
+.stub .field { margin-bottom: 12px; }
+.stub .field span, .stub .hint { color: #6a543c; }
+.stub .hint { margin: 0 0 12px; font-size: 0.95em; }
+.stub input { height: 46px; color: #2f2118; background: #fffaf0; border: 2px solid #8d7350; border-radius: 0; }
+.stub input::placeholder { color: #a8946f; }
+.stub input:focus-visible, .stub button:focus-visible { outline-color: #a3242d; }
+.stub button { margin-top: auto; border: 0; border-radius: 0; color: #fff6e0; background: #b02a33; font-weight: 700; font-size: 1.1em; box-shadow: 0 4px 0 #6f1620; }
+.stub button:hover:not(:disabled) { background: #c8333a; }
+.stub.quiet { opacity: 0.6; }
+
+.field { display: block; margin-bottom: 1em; }
+.field span { display: block; font-size: 0.85em; color: var(--muted); margin-bottom: 0.3em; }
+#name { font-size: 1.15em; }
+#code { text-transform: uppercase; letter-spacing: 0.3em; font-size: 1.3em; font-weight: 600; }
+.hint { color: var(--muted); font-size: 0.85em; margin: 0 0 1em; }
+.msg { min-height: 1.4em; color: var(--gold); margin-top: 1.2em; }
+.lobby .msg, .lobby .needs-computer { position: relative; z-index: 1; margin: 12px 0 0; text-align: center; font-size: 1.1em; }
+@media (max-width: 760px) {
+	.looks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+	.look .spr { --sz: 68px; }
+	.look .pane { height: 68px; }
+	.look .who { margin-top: 4px; font-size: 0.8em; }
+	.coach { background: #b8323a; }
+	.coach.far { display: none; }
+	.ticket { grid-template-columns: minmax(0, 1fr); }
+	.stub + .stub { border-left: 0; border-top: 3px dashed #b79b6c; }
+}
+
+/* ---------- table ---------- */
+
+.game { max-width: 1100px; margin: 0 auto; padding-block: 10px 30px; }
+/* The floor gets the whole screen's width; tables stay at a comfortable size. */
+.topbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	justify-content: space-between;
+	align-items: center;
+	color: var(--muted);
+}
+.room b { color: var(--ink); letter-spacing: 0.15em; margin-right: 6px; }
+.topbar .top-sign { height: 30px; width: auto; filter: drop-shadow(0 0 4px #ffd84a88); }
+.topbar .where { color: var(--ink); font-weight: 600; margin-right: auto; }
+.topbar .me { display: flex; gap: 12px; align-items: center; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.info { color: var(--muted); font-size: 0.9em; text-align: center; margin: 10px 0 0; }
+.toggle { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 0.9em; cursor: pointer; }
+.toggle input { width: auto; accent-color: var(--gold); }
+
+.table-wrap { padding: 52px 40px 62px; }
+.table {
+	position: relative;
+	aspect-ratio: 2 / 1;
+	max-height: calc(62vh / var(--ui));
+	margin: 0 auto;
+}
+.felt {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at 50% 45%, #2f9467, #24774f 70%);
+	border: 18px solid #6b4436;
+	border-radius: 999px;
+	/* A pixel-style rail: wood, a gold edge, a dark outline, a hard drop shadow. */
+	box-shadow:
+		inset 0 0 0 3px #1c5a3c,
+		inset 0 4px 0 3px #3e8f66,
+		0 0 0 3px #e8b064,
+		0 0 0 6px #2a1a12,
+		0 10px 0 6px #1a110c,
+		0 18px 30px rgba(0, 0, 0, 0.55);
+}
+@media (min-width: 641px) {
+	.table-wrap { padding: 96px 56px 70px; }
+	.table { aspect-ratio: 2.1 / 1; }
+}
+/* Phones: a tall table. */
+@media (max-width: 640px) {
+	.table-wrap { padding: 84px 24px 70px; }
+	.table { aspect-ratio: 3 / 4; max-height: none; }
+	.felt { border-width: 12px; border-radius: 40% / 30%; }
+}
+
+.center {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	pointer-events: none;
+	text-align: center;
+}
+.board { display: flex; gap: 5px; min-height: 0; }
+.pot { font-weight: 700; color: var(--ink); text-shadow: 0 1px 2px #000; }
+.result { color: var(--gold); font-weight: 600; text-shadow: 0 1px 2px #000; max-width: 70%; }
+.result .wait { color: rgba(255, 255, 255, 0.7); font-weight: 400; }
+
+/* cards: pixel cards from img/cards.png (23×31 in 24×32 cells), sized by --w */
+.card {
+	--w: clamp(30px, 5.2vw, 46px);
+	width: var(--w);
+	height: calc(var(--w) * 31 / 23);
+	background: url(../img/cards.png) no-repeat;
+	background-size: calc(var(--w) * 312 / 23) calc(var(--w) * 160 / 23);
+	background-position: calc(var(--w) * -24 / 23 * var(--cx)) calc(var(--w) * -32 / 23 * var(--cy));
+	image-rendering: pixelated;
+	filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+	user-select: none;
+	flex: none;
+}
+.card.hi { outline: 3px solid var(--gold); outline-offset: 1px; transform: translateY(-4px); }
+.card.fresh { animation: deal 0.25s ease-out; }
+@keyframes deal { from { opacity: 0; transform: translateY(-8px) scale(0.9); } }
+
+/* seats */
+.seat {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	z-index: 2;
+	transition: opacity 0.2s;
+}
+.seat .cards { display: flex; gap: 3px; min-height: 8px; }
+.seat:not(.me) .card { --w: clamp(24px, 3.6vw, 38px); }
+.seat .plate {
+	position: relative;
+	background: rgba(12, 10, 8, 0.88);
+	border: 2px solid #4d4033;
+	border-radius: 10px;
+	padding: 3px 12px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 86px;
+	transition: border-color 0.2s, box-shadow 0.2s;
+}
+.seat .name { font-size: 0.85em; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat .stack { font-weight: 700; color: var(--gold); white-space: nowrap; }
+.seat .dealer {
+	position: absolute;
+	right: -14px;
+	top: -12px;
+	width: 32px;
+	height: 32px;
+	background: url(../img/dealer-button.png) center / 100% no-repeat;
+	image-rendering: pixelated;
+	color: transparent;
+	font-size: 0;
+	filter: drop-shadow(0 1px 1px #000);
+}
+.seat .tag {
+	font-size: 0.75em;
+	background: rgba(0, 0, 0, 0.6);
+	border-radius: 999px;
+	padding: 1px 8px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+.seat.turn .plate { border-color: var(--gold); box-shadow: 0 0 16px rgba(232, 182, 76, 0.6); }
+.seat.all-in .plate { border-color: var(--red); background: #3a1416; }
+.seat .spr { --sz: clamp(56px, 8vw, 104px); margin-bottom: calc(var(--sz) * -0.2); }
+.seat.me .spr { filter: drop-shadow(0 0 4px rgba(232, 182, 76, 0.9)); }
+.seat.folded .spr { opacity: 0.4; }
+.seat.me .plate { background: rgba(30, 24, 16, 0.95); }
+.seat.folded .cards, .seat.out { opacity: 0.4; }
+.seat.away .plate, .seat.away .cards { opacity: 0.5; }
+.seat.winner .plate { border-color: var(--gold); background: #3b2d10; }
+.seat.winner .tag { color: var(--gold); }
+.seat .remove { margin-top: 2px; }
+
+.bet {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	z-index: 1;
+	display: flex;
+	align-items: flex-end;
+	gap: 5px;
+	pointer-events: none;
+}
+.bet .amt {
+	font-size: 0.8em;
+	font-weight: 700;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.6);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- chips ---------- */
+
+/* Stacks seen from the side: a column per colour, the biggest value on the left. Pixel chips from
+   img/chips-dice.png (16×7, stacked 3 px apart), scaled by --cs. */
+.chips { display: flex; align-items: flex-end; gap: 2px; }
+.chips .col { display: flex; flex-direction: column-reverse; }
+.chip {
+	--cs: 1.5;
+	--ci: 0;
+	display: block;
+	width: calc(16px * var(--cs));
+	height: calc(7px * var(--cs));
+	margin-top: calc(-4px * var(--cs));
+	background: url(../img/chips-dice.png) no-repeat;
+	background-size: calc(96px * var(--cs)) calc(24px * var(--cs));
+	background-position: calc(-16px * var(--cs) * var(--ci)) 0;
+	image-rendering: pixelated;
+}
+.chip.c-w { --ci: 0; }
+.chip.c-r { --ci: 1; }
+.chip.c-g { --ci: 2; }
+.chip.c-b { --ci: 3; }
+.chip.c-p { --ci: 4; }
+.chip.c-k { --ci: 5; }
+.chip.drop { animation: chip-drop 0.28s cubic-bezier(.3, 1.4, .6, 1) both; }
+@keyframes chip-drop { from { transform: translateY(-22px); opacity: 0; } to { transform: none; opacity: 1; } }
+.chips.ghost { position: absolute; z-index: 3; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+.pot-chips { min-height: 40px; display: flex; justify-content: center; }
+.pot-chips .chip, .dice-pot .chip { --cs: 1.75; }
+@media (prefers-reduced-motion: reduce) { .chip.drop { animation: none; } }
+
+/* ---------- action bar ---------- */
+
+.actions {
+	min-height: 64px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 18px;
+	justify-content: center;
+	align-items: center;
+	padding: 10px;
+	border-radius: var(--radius);
+}
+.actions.mine { background: rgba(232, 182, 76, 0.08); border: 1px solid rgba(232, 182, 76, 0.3); }
+.actions .row { display: flex; gap: 10px; }
+.actions button { min-width: 96px; font-size: 1.05em; }
+.actions .fold { background: #4a2326; border-color: #6e3035; }
+.actions .call { background: #23415f; border-color: #335e88; }
+.actions .raise-go { background: var(--gold); border-color: var(--gold); color: #241a08; font-weight: 700; }
+.raise { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.raise input[type=range] { width: min(220px, 60vw); accent-color: var(--gold); padding: 0; }
+.raise .num { width: 90px; }
+.presets { display: flex; gap: 6px; }
+.presets button { min-width: 0; font-size: 0.85em; }
+.waiting { color: var(--muted); }
+
+/* ---------- overlays ---------- */
+
+.overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.7);
+	display: grid;
+	place-items: center;
+	z-index: 20;
+	padding: 16px;
+}
+.panel { background: var(--bg2); border-radius: var(--radius); padding: 24px; max-width: 380px; text-align: center; }
+.toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+	transform: translateX(-50%);
+	background: #000;
+	color: var(--ink);
+	padding: 10px 16px;
+	border-radius: 10px;
+	border: 1px solid #5a4c3e;
+	z-index: 30;
+	max-width: calc(100vw - 32px);
+	overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) { .card, .reveal { animation: none !important; } }
+
+/* ---------- Stud: seven cards a seat ---------- */
+
+.stud .seat .cards { gap: 2px; }
+.stud .seat:not(.me) .card { --w: clamp(18px, 2.6vw, 30px); }
+.stud .seat.me .card { --w: clamp(26px, 4vw, 44px); }
+.card.down { opacity: 0.75; transform: translateY(5px); outline: 2px dashed rgba(255, 255, 255, 0.35); outline-offset: -3px; }
+
+/* ---------- Street Dice ---------- */
+
+.dice-wrap { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; padding-block: 16px; }
+@media (max-width: 720px) { .dice-wrap { grid-template-columns: 1fr; } }
+.dice-felt {
+	background: #1d4a35;
+	border: 6px solid #6b4436;
+	outline: 3px solid #e8b064;
+	outline-offset: -9px;
+	border-radius: 18px;
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+	padding: 18px 18px 22px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	text-align: center;
+	min-height: 300px;
+}
+.dice-who { margin: 0; color: rgba(255, 255, 255, 0.75); font-size: 0.9em; }
+.dice-now { margin: 0; font: 700 clamp(1.2rem, 3.2vw, 1.7rem)/1.2 Georgia, "Times New Roman", serif; text-shadow: 0 1px 2px #000; max-width: 30ch; }
+.dice-felt { position: relative; }
+/* The dice table art; the bets sit in its FOR and AGAINST boxes, the shooter at the left end. */
+.dice-board { position: relative; width: min(100%, 560px); margin: 0 auto 0 clamp(28px, 7%, 60px); }
+.dice-board > img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5)); }
+.dice-shooter { position: absolute; left: 0; bottom: 4%; transform: translateX(-62%); z-index: 2; }
+.dice-shooter .spr { --sz: clamp(64px, 11vw, 112px); filter: drop-shadow(0 0 4px rgba(232, 182, 76, 0.7)); }
+.dice-pot { position: absolute; inset: 0; pointer-events: none; }
+.dice-pot .pot-side { position: absolute; top: 28%; height: 43%; width: 38%; display: grid; justify-items: center; align-content: end; gap: 2px; padding-bottom: 2%; }
+.dice-pot .pot-side.for { left: 10.7%; }
+.dice-pot .pot-side.against { left: 51.7%; }
+.dice-pot .pot-side > div { display: flex; align-items: flex-end; }
+.dice-pot small { background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 0 8px; }
+.dice-pot small { color: rgba(255, 255, 255, 0.8); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dice-pair { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; min-height: 72px; }
+.dice-pair .rolls { flex-basis: 100%; font-size: 0.85em; color: rgba(255, 255, 255, 0.7); }
+.die {
+	width: 64px; height: 64px;
+	background: url(../img/chips-dice.png) no-repeat;
+	background-size: 384px 96px;
+	background-position: calc(-64px * var(--n)) -32px;
+	image-rendering: pixelated;
+	filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5));
+}
+.die.tumble { animation: tumble 0.5s ease-out; }
+@keyframes tumble { 0% { transform: rotate(-200deg) translateY(-14px); } 70% { transform: rotate(12deg); } 100% { transform: none; } }
+.dice-outcomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 8px; width: 100%; }
+.outcome { background: rgba(0, 0, 0, 0.35); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; font-size: 0.88em; text-align: left; }
+.outcome .k { font-weight: 700; }
+.outcome.w .k { color: #8fe0a0; }
+.outcome.l .k { color: #ff9b8f; }
+
+.dice-side { display: flex; flex-direction: column; gap: 14px; }
+.dice-bets { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius); padding: 12px 14px; }
+.dice-bets h2, .standings h2 { font-size: 0.75em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.dice-bets ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dice-bets li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed rgba(255, 255, 255, 0.1); padding-block: 3px; }
+.dice-bets li.muted { color: var(--muted); }
+.dice-bets li.mine { color: var(--gold); }
+.dice-bets li.you { display: block; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
+.dice-bets .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.dice-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dseat { border: 1px solid #4d4033; border-radius: 10px; padding: 5px 10px; display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; line-height: 1.3; background: rgba(12, 10, 8, 0.7); }
+.dseat > :not(.spr) { grid-column: 2; }
+.dseat > .spr { --sz: 52px; grid-row: 1 / span 4; margin: -8px 0 -6px -6px; }
+.dseat.shooter { border-color: var(--gold); box-shadow: 0 0 12px rgba(232, 182, 76, 0.35); }
+.dseat.me { background: rgba(30, 24, 16, 0.95); }
+.dseat.away { opacity: 0.5; }
+.dseat .stack { color: var(--gold); font-weight: 700; }
+.dseat small { color: var(--muted); }
+.actions .hint { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 0.9em; }
+.actions .roll { font-size: 1.2em; padding: 0.7em 1.6em; }
+
+/* ---------- standings ---------- */
+
+.standings { margin: 18px auto 0; max-width: 560px; }
+.standings h2 { text-align: center; }
+.standings ol, .final-standings { list-style: none; margin: 0; padding: 0; }
+.standings li, .final-standings li {
+	display: grid; grid-template-columns: 1fr auto 5.5em; gap: 12px; align-items: baseline;
+	padding: 5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.standings li.me, .final-standings li.me { color: var(--gold); }
+.standings .chips { color: var(--muted); font-variant-numeric: tabular-nums; }
+.net { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.net.up { color: #8fe0a0; }
+.net.down { color: #ff9b8f; }
+.badge { margin-left: 6px; font-size: 0.72em; padding: 1px 7px; border-radius: 999px; border: 1px solid; vertical-align: 1px; }
+.badge.lead { color: var(--gold); }
+.badge.dog { color: #8fb0ff; }
+.badge.bust { color: #ff9b8f; }
+.records { text-align: center; color: var(--muted); font-size: 0.85em; margin: 8px 0 0; }
+
+.panel.final { max-width: 440px; width: 100%; text-align: left; }
+.panel.final h2 { margin: 0 0 12px; text-align: center; font-family: Georgia, "Times New Roman", serif; color: var(--gold); }
+.final-standings li { grid-template-columns: 1fr 6em; font-size: 1.05em; }
+.final-records { color: var(--muted); padding-left: 1.1em; margin: 14px 0; }
+#final-actions { text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { .die.tumble { animation: none; } }
+
+/* ---------- Back to the Table: loans, debts, crime ---------- */
+
+/* The Bank window: a dialog over the floor that never outgrows the screen; it scrolls inside. */
+.bank-dlg {
+	width: min(calc(1040px * var(--ui)), 100vw - 24px);
+	max-width: none;
+	max-height: calc(100dvh - 24px);
+	padding: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	background: var(--bg2);
+	color: var(--ink);
+	border: 2px solid #5a4c3e;
+	border-radius: var(--radius);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.bank-dlg::backdrop { background: rgba(0, 0, 0, 0.65); }
+.bank-inner { zoom: var(--ui); position: relative; /* fitBank() shrinks it to fit */ padding: 14px 16px 16px; }
+.bank-inner .close { position: sticky; top: 0; float: right; z-index: 1; }
+.bank { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+/* With crime open: your money on the left, crime on the right. */
+.bank.two { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); align-items: start; }
+.bank-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+@media (max-width: 760px) { .bank.two { grid-template-columns: minmax(0, 1fr); } }
+.bank > h2, .bank .owed { grid-column: 1 / -1; text-align: center; margin: 4px 0 0; }
+.bank.broke > h2 { color: var(--gold); }
+.bank-card {
+	background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+	border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; align-content: start;
+}
+.bank-card h3 { margin: 0; font-size: 1em; }
+.bank-card p { margin: 0; }
+.bank-card .hint, .bank .hint { color: var(--muted); font-size: 0.9em; }
+.bank .amount { display: flex; gap: 8px; align-items: center; }
+.bank .amount input[type=range] { flex: 1; min-width: 0; accent-color: var(--gold); padding: 0; }
+.bank .num { width: 90px; }
+.bank .tiers { display: grid; gap: 6px; }
+.bank .tier { text-align: left; }
+.bank .crime { background: #4a2326; border-color: #6e3035; }
+.bank .offers, .bank .debts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bank .offers li { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.bank .offer-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bank .rate { display: flex; gap: 6px; align-items: center; }
+.bank .rate .num { width: 70px; }
+#jail-left { font-size: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.badge.debt { color: #ff9b8f; }
+.standings .loaned { color: var(--gold); }
+
+.panel-box { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius); padding: 12px 14px; }
+.panel-box h2 { font-size: 0.75em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.table-list, .people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.table-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.table-list li.hot b { color: #ffb15c; }
+.tl-title { grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-stakes { grid-column: 1 / -1; }
+.tl-btns { grid-column: 2; grid-row: 1; display: flex; gap: 6px; }
+.tl-who { grid-column: 1 / -1; margin-top: 2px; }
+.table-list small, .people small { color: var(--muted); }
+.people li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; }
+.people li small { grid-column: 1; }
+.people li button { grid-column: 2; grid-row: 1 / span 2; }
+.people li.me .who { color: var(--gold); }
+.challenge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; padding: 8px; border: 1px solid var(--gold); border-radius: 10px; }
+.challenge select { width: auto; }
+.panel-box.standings { margin: 0; max-width: none; }
+
+.banner { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 10px; font-size: 0.9em; }
+.banner span { padding: 4px 12px; border-radius: 999px; }
+.banner .call { background: rgba(200, 51, 58, 0.22); border: 1px solid var(--red); font-weight: 700; }
+.banner .duel { background: rgba(61, 111, 209, 0.18); border: 1px solid rgba(61, 111, 209, 0.6); }
+
+/* ---------- at the table ---------- */
+
+.seat .stack .loan, .dseat .stack .loan { color: #ffb15c; font-weight: 600; }
+.rail-line, .strip { text-align: center; color: var(--muted); font-size: 0.88em; margin: 8px 0 0; }
+.strip { border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 8px; }
+
+button.danger { background: #4a2326; border-color: #6e3035; }
+
+/* ---------- sprites (js/sprites.js) ---------- */
+
+/* A frame is --sz square; --c is the frame and --r the move (row). */
+.spr { --sz: 68px; display: inline-block; flex: none; width: var(--sz); height: var(--sz); background-repeat: no-repeat; image-rendering: pixelated; }
+.spr.person {
+	background-size: calc(var(--sz) * 10) calc(var(--sz) * 9);
+	background-position: calc(var(--sz) * var(--c) * -1) calc(var(--sz) * var(--r) * -1);
+}
+/* Interns are 32 px drawn on the same scale as the 68 px coworker frames, feet on the same line. */
+.spr.intern { position: relative; }
+.spr.intern::before {
+	--i: calc(var(--sz) * 32 / 68);
+	content: '';
+	position: absolute;
+	left: calc(var(--sz) * 18 / 68);
+	top: calc(var(--sz) * 25 / 68);
+	width: var(--i);
+	height: var(--i);
+	background: url(../img/interns.png) no-repeat;
+	background-size: calc(var(--i) * 8) calc(var(--i) * 8);
+	background-position: calc(var(--i) * var(--c) * -1) calc(var(--i) * var(--r) * -1);
+	image-rendering: pixelated;
+	animation: bob 1.1s linear infinite;
+}
+.spr.intern.hop::before { animation: hop 0.5s ease-out 4; }
+.spr.intern.zz::before, .spr.intern.droop::before { animation: none; filter: saturate(0.5) brightness(0.85); }
+.spr.intern.droop::before { transform: translateY(2px); }
+.spr.intern.think::before, .spr.intern.wave::before { animation-duration: 0.5s; }
+@keyframes bob { 0%, 49% { transform: none; } 50%, 100% { transform: translateY(-2px); } }
+@keyframes hop { 40% { transform: translateY(-8px); } }
+.spr.cat {
+	background-image: url(../img/cat.png);
+	background-size: calc(var(--sz) * 10 * 64 / 48) calc(var(--sz) * 3 * 64 / 48);
+	width: calc(var(--sz) * 64 / 48);
+	height: calc(var(--sz) * 64 / 48);
+	background-position: calc(var(--sz) * 64 / 48 * var(--c) * -1) calc(var(--sz) * 64 / 48 * var(--r) * -1);
+}
+@media (prefers-reduced-motion: reduce) { .spr.intern::before { animation: none; } }
+
+.people li > .spr { --sz: 40px; grid-row: 1 / span 2; margin: -6px 0; }
+.people li { grid-template-columns: auto minmax(0, 1fr) auto; }
+.people li small { grid-column: 2; }
+.people li button { grid-column: 3; }
+.people li .who { grid-column: 2; }
+
+/* ---------- the Bank in pixels ---------- */
+
+.bank-head { display: grid; justify-items: center; gap: 0; }
+.bank-art { position: relative; display: block; width: 114px; height: 111px; }
+.bank-art img { display: block; }
+.bank-card h3 { display: flex; align-items: center; gap: 8px; }
+.bank-card h3 .icon { width: 32px; height: auto; }
+.jail-scene { position: relative; width: 168px; height: 152px; margin: 0 auto; }
+.jail-scene img { position: absolute; inset: 0; }
+.jail-scene .spr { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); --sz: 96px; }
+.jail-scene .bars { z-index: 1; }
+
+/* ---------- the side panel ---------- */
+
+/* The game and the side panel side by side. The panel takes no height of its own (contain: size):
+   it is as tall as the floor or the table next to it and scrolls inside, so the page never does.
+   Its column is narrow, and the panel reaches 6rem further left, over the edge of the game: the
+   game keeps its room and the panel's rows don't wrap. */
+.play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.game.panel-open .play { grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem); }
+.game.panel-open { max-width: 1420px; }
+.game.panel-open.on-floor { max-width: 1680px; }
+.main-col { min-width: 0; }
+aside.side {
+	contain: size; overflow-y: auto; margin-top: 12px; margin-left: -6rem; position: relative; z-index: 6;
+	box-shadow: -18px 0 30px rgba(0, 0, 0, 0.45);
+	display: grid; gap: 10px; align-content: start;
+	background: #1d1813; border: 1px solid #5a4c3e; border-radius: var(--radius); padding: 10px;
+	scrollbar-width: none;
+}
+.side::-webkit-scrollbar { display: none; }
+.side .standings .nm, .badge { white-space: nowrap; }
+
+/* Who's here: one row per player, best night first (who's here and the standings in one list). */
+.side .standings h2 { text-align: left; }
+.side .standings li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; }
+.side .standings li > .spr { --sz: 36px; grid-row: 1 / span 2; align-self: start; margin: -4px 0; }
+/* Row 1: name and badges, then the night's result and Flip. Row 2: where they are and their money,
+   across the whole row, so nothing gets cut off. */
+.side .standings li .who { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.side .standings li .who .badge { margin: 0; }
+.side .standings li .line { grid-column: 2 / -1; grid-row: 2; color: var(--muted); white-space: normal; }
+.side .standings li.me .line { color: var(--muted); }
+.side .standings li .right { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 8px; }
+.side .standings li .right .net { min-width: 3.6em; }
+.side .standings li .flip-slot { width: 4.2em; display: flex; justify-content: flex-end; }
+.side .standings li .right .small, .side .standings li .right button { padding: 2px 10px; }
+/* You: the rap sheet on top, then your money. */
+.you-box #rap { margin-bottom: 8px; }
+.side[hidden] { display: none; }
+.side .panel-box { padding: 10px 12px; }
+.side .field { margin: 0 0 8px; }
+.side .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.side .host { background: #2a1f14; border: 1px dashed var(--gold); display: grid; gap: 6px; }
+.side .host .hint { margin: 0; }
+.table-list li.here b { color: var(--gold); }
+.here-tag { color: var(--gold); }
+/* Someone asking for money: a small note in the bottom-left corner; a click opens the Bank window. */
+.asks-note {
+	position: fixed;
+	left: calc(12px + env(safe-area-inset-left, 0px));
+	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+	list-style: none; margin: 0; padding: 0;
+	display: grid; gap: 6px;
+	z-index: 25;
+	max-width: min(280px, calc(100vw - 24px));
+}
+.asks-note li { display: flex; align-items: stretch; background: #000; border: 1px solid var(--gold); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); animation: ask-in 0.25s ease-out; }
+.asks-note li.paid { border-color: #5fbf7f; }
+.asks-note li .ask { flex: 1; border-radius: 0; box-shadow: none; min-width: 0; background: none; border: 0; color: var(--ink); text-align: left; padding: 8px 10px; font: inherit; font-size: 0.9em; cursor: pointer; }
+.asks-note .ask:hover, .asks-note .ask:focus-visible { background: #1a1510; }
+.asks-note li .no { background: none; border: 0; border-radius: 0; min-width: 0; box-shadow: none; border-left: 1px solid #3a3128; color: var(--muted); padding: 0 10px; cursor: pointer; font: inherit; }
+.asks-note .no:hover, .asks-note .no:focus-visible { color: var(--ink); background: #1a1510; }
+@keyframes ask-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .asks-note li { animation: none; } }
+.side .debts { margin: 0 0 8px; padding-left: 1.1em; }
+.side .broke-note { margin: 0 0 8px; color: #ffb15c; font-weight: 600; }
+.challenge .num { width: 6em; }
+.challenge .hint { flex-basis: 100%; margin: 0; }
+.topbar .icon { min-width: 0; padding-inline: 10px; }
+/* Narrow screens: the panel slides over the game, like a drawer. */
+@media (max-width: 900px) {
+	.game.panel-open .play { grid-template-columns: minmax(0, 1fr); }
+	.side {
+		contain: none; position: fixed; top: 0; right: 0; bottom: 0; z-index: 25; margin: 0;
+		width: min(20rem, 92vw); border-radius: 0; box-shadow: -20px 0 40px rgba(0, 0, 0, 0.6);
+		padding-top: calc(10px + env(safe-area-inset-top, 0px));
+	}
+}
+
+/* ---------- the dealer ---------- */
+
+/* The intern behind the top of the rail, with a word on what's next. */
+.dealer-spot {
+	position: absolute; left: 50%; top: 0; transform: translate(-50%, -92%); z-index: 3;
+	display: grid; justify-items: center; gap: 2px; pointer-events: none;
+}
+.dealer-spot .spr { --sz: 64px; }
+.dealer-spot .deal-note {
+	font-size: 0.78em; color: #e8f3ec; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 1px 10px; white-space: nowrap;
+}
+.dice-felt { position: relative; }
+.dice-felt .dealer-spot { top: 6px; left: auto; right: 10px; transform: none; }
+.dice-felt .dealer-spot .spr { --sz: 52px; }
+
+/* ---------- Street Dice: the seven-out and the rule ---------- */
+
+.dice-rule { text-align: center; color: rgba(232, 243, 236, 0.8); font-size: 0.85em; margin: 8px 0 0; }
+.sevenout {
+	display: grid; justify-items: center; gap: 2px; margin: 8px auto 0; padding: 8px 18px; width: fit-content;
+	background: #4a2326; border: 2px solid var(--red); border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.sevenout[hidden] { display: none; }
+.sevenout b { font-size: 1.5em; color: #ffd0c8; letter-spacing: 0.04em; }
+.sevenout.go { animation: sevenout 0.6s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes sevenout { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.dice-pair.pass { animation: dice-pass 1.1s ease-in-out 0.2s both; }
+@keyframes dice-pass { 0% { transform: none; } 60% { transform: translateX(140px) rotate(160deg); opacity: 0.3; } 61% { transform: translateX(-140px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sevenout.go, .dice-pair.pass { animation: none; } }
+
+/* ---------- stakes on the floor signs ---------- */
+
+.stage .sign.raised { border-color: #ff9b5c; }
+.stage .sign .step { color: #ffb15c; font-weight: 700; }
+
+/* ---------- Hustle cards at the table, and the coin flip ---------- */
+
+.hustle { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-top: 8px; }
+.hustle:empty { display: none; }
+.hustle .label { color: var(--gold); font-weight: 700; font-size: 0.9em; }
+.hustle .hint { margin: 0; }
+
+/* Your Hustle cards lie under the table, pixel-style: a card each, lit up when you can play it. */
+.hustle { flex-direction: column; }
+.hcards { display: flex; gap: 8px; justify-content: center; }
+.hslot { display: grid; justify-items: center; gap: 2px; padding: 4px 4px 2px; background: none; border: 0; min-height: 0; cursor: default; color: var(--muted); font-size: 0.75em; }
+.hslot:disabled { opacity: 0.55; filter: saturate(0.4); }
+.hslot.live { cursor: pointer; color: var(--ink); }
+.hslot.live .hcard { animation: hcard-glow 1.4s ease-in-out infinite; }
+.hslot.live:hover .hcard, .hslot.open .hcard { transform: translateY(-4px) rotate(-3deg); }
+@keyframes hcard-glow { 50% { box-shadow: 0 0 0 2px var(--gold), 0 0 12px 2px rgba(232, 182, 76, 0.7); } }
+.hcard {
+	--c: var(--gold);
+	display: inline-grid; place-items: center; flex: none; width: 30px; height: 42px;
+	background: var(--card); border: 3px solid #1a1410; outline: 2px solid var(--c); outline-offset: -6px;
+	box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); transition: transform 0.15s;
+	font: 800 16px/1 monospace; color: var(--c); image-rendering: pixelated;
+}
+.hcard-peek { --c: var(--blue); }
+.hcard-mull { --c: #2e9a63; }
+.hcard-sleeve { --c: var(--red); }
+.hcard-loaded { --c: #9b4fd1; }
+.bank-card h3 .hcard { width: 22px; height: 30px; font-size: 12px; border-width: 2px; outline-offset: -5px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45); }
+.hpick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+button.cheat { background: #5b2a7a; border-color: #9b4fd1; }
+
+/* Bounties: a gold target over a player on the floor, and on their seat plate. */
+.stage .fig .bounty { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 4px; background: #3a2608; color: var(--gold); border: 1px solid var(--gold); white-space: nowrap; animation: bounty-bob 1.6s ease-in-out infinite; }
+@keyframes bounty-bob { 50% { transform: translate(-50%, -3px); } }
+.bounty-pill { color: var(--gold); font-weight: 700; }
+.bounty-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bounty-row select, .bounty-row input { font: inherit; min-height: 36px; background: #1a1511; color: var(--ink); border: 1px solid #5a4c3e; border-radius: 6px; padding: 0 6px; }
+.bounty-row input { width: 7em; }
+
+/* The crime ladder at the Bank window. */
+.crime-opt { display: grid; gap: 4px; padding: 8px 0; border-top: 1px dashed rgba(243, 236, 224, 0.15); }
+.crime-opt.locked { opacity: 0.55; }
+.pick-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.coin-flip {
+	position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 40;
+	display: grid; justify-items: center; gap: 10px; padding: 18px 26px;
+	background: #1d1813ee; border: 2px solid var(--gold); border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+	font-weight: 700; font-size: 1.1em; text-align: center; pointer-events: none;
+}
+.coin-flip[hidden] { display: none; }
+.coin-flip p { margin: 0; opacity: 0; animation: coin-say 0.3s ease 0.9s forwards; }
+.coin-flip.won p { color: #8ee6b2; }
+.coin-flip.lost p { color: #ffb0a6; }
+.coin-flip .coin {
+	width: 64px; height: 64px; border-radius: 50%;
+	background: radial-gradient(circle at 35% 35%, #fff1b8, var(--gold) 55%, #a87a1e);
+	border: 3px solid #7a5512; animation: coin-spin 0.9s ease-out;
+}
+@keyframes coin-spin { 0% { transform: translateY(30px) scaleX(1); } 25% { transform: translateY(-40px) scaleX(0.1); } 50% { transform: translateY(-60px) scaleX(1); } 75% { transform: translateY(-30px) scaleX(0.1); } 100% { transform: none; } }
+@keyframes coin-say { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .coin-flip .coin, .coin-flip p { animation: none; opacity: 1; } }
+
+/* ---------- Try crime, played out (js/ui-crime.js) ---------- */
+
+.heist {
+	border: 2px solid #5a4c3e; border-radius: 16px; padding: 18px 26px 20px; width: min(360px, 92vw);
+	background: #120f0c; color: var(--ink); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+	zoom: var(--ui); overflow: hidden;
+}
+.heist::backdrop { background: rgba(5, 4, 3, 0.86); }
+.heist p { margin: 0; }
+.heist-title { font-size: 1.35em; font-weight: 800; letter-spacing: 0.03em; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.heist-title .dots { display: inline-block; animation: heist-dots 1s steps(4) infinite; overflow: hidden; width: 1.2em; text-align: left; }
+@keyframes heist-dots { from { width: 0; } to { width: 1.2em; } }
+.heist-out { margin-top: 10px !important; font-weight: 600; min-height: 1.4em; }
+.heist-street {
+	position: relative; height: 150px; margin-top: 10px; border-radius: 10px; overflow: hidden;
+	background: linear-gradient(#1b2233, #0d0f17 70%, #2a2320 70%, #1d1814);
+}
+.heist-walker { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); }
+.heist-walker .spr { --sz: 96px; display: block; }
+.heist-mask { position: absolute; left: 50%; top: -14px; width: 48px; height: auto; transform: translateX(-50%); }
+.heist.sneaking .heist-walker { animation: heist-sneak 1.9s linear both; }
+@keyframes heist-sneak { from { left: -15%; } to { left: 50%; } }
+.heist.sneaking .heist-mask { animation: heist-bob 0.28s steps(2) infinite; }
+@keyframes heist-bob { 50% { transform: translate(-50%, -3px); } }
+
+.heist.got-away { border-color: #8ee6b2; }
+.heist.got-away .heist-out { color: #8ee6b2; }
+.heist-piggy { position: absolute; left: 14%; bottom: 16px; width: 64px; animation: heist-pop 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes heist-pop { from { transform: scale(0) rotate(-30deg); } to { transform: none; } }
+.heist-loot {
+	position: absolute; right: 10%; top: 18px; font-size: 2em; color: #8ee6b2; text-shadow: 0 2px 0 #0b3a22;
+	animation: heist-pop 0.5s cubic-bezier(.2, 1.6, .4, 1) 0.15s both;
+}
+.heist-bill { position: absolute; left: 50%; bottom: 60px; font-size: 1.4em; opacity: 0; animation: heist-bill 1.3s ease-out both; }
+@keyframes heist-bill {
+	0% { opacity: 1; transform: translate(-50%, 0) rotate(0); }
+	100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -110px) rotate(200deg); }
+}
+
+.heist.caught { animation: heist-siren 0.32s steps(1) 6; border-color: var(--red); }
+@keyframes heist-siren { 0% { box-shadow: 0 0 60px 12px rgba(220, 40, 40, 0.8); } 50% { box-shadow: 0 0 60px 12px rgba(50, 90, 255, 0.8); } }
+.heist.caught .heist-street { animation: heist-street 0.32s steps(1) 6; }
+@keyframes heist-street { 0% { background: #4a1418; } 50% { background: #14204a; } }
+.heist.caught .heist-out { color: #ffb0a6; }
+.heist-siren { width: 32px; height: auto; animation: heist-pop 0.3s ease-out both; }
+.heist-bars { position: absolute; left: 50%; bottom: 8px; width: 140px; height: auto; transform: translateX(-50%); animation: heist-slam 0.35s cubic-bezier(.5, 0, 1, .5) both; }
+@keyframes heist-slam { from { transform: translate(-50%, -170px); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+	.heist *, .heist { animation: none !important; }
+	.heist-bill { display: none; }
+}
+
+/* ---------- what you owe, always in sight ---------- */
+
+.debt-pill {
+	position: relative; display: inline-flex; align-items: baseline; gap: 6px; padding: 0.3em 0.9em;
+	background: #4a1d20; border: 1px solid var(--red); color: #ffd0c8; font-weight: 600;
+	animation: debt-throb 2.4s ease-in-out infinite;
+}
+button.debt-pill:hover:not(:disabled) { background: #5c2328; }
+.debt-pill .lbl { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: #ff9b8f; }
+.debt-pill b { font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.debt-pill small { font-size: 0.75em; color: #ffb0a6; font-weight: 500; }
+@keyframes debt-throb { 50% { box-shadow: 0 0 0 3px rgba(200, 51, 58, 0.35), 0 0 14px rgba(200, 51, 58, 0.5); } }
+.debt-pill.grew { animation: debt-shake 0.5s, debt-throb 2.4s ease-in-out 0.5s infinite; }
+@keyframes debt-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.debt-bit {
+	position: absolute; right: 8px; top: 100%; font-weight: 800; pointer-events: none;
+	animation: debt-bit 1.6s ease-out forwards;
+}
+.debt-bit.up { color: #ff6b5c; }
+.debt-bit.down { color: #8ee6b2; }
+@keyframes debt-bit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(22px); } }
+.seat .stack .owes, .dseat .stack .owes { color: #ff8f80; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .debt-pill, .debt-pill.grew, .debt-bit { animation: none; } }
+
+/* ---------- Crime pays dirty: dirty chips, the vault, the rap sheet, the poster, the paper ---------- */
+:root { --dirty: #8a9a5b; }
+/* Dirty chips: green-grey, smudged. */
+.chip.grimy, .grimy .chip { filter: grayscale(0.55) sepia(0.6) hue-rotate(35deg) brightness(0.78) contrast(1.1); }
+.chip.grimy { position: relative; }
+/* A smudge on a single chip. Bet stacks only take the tint: a smudge there had no box to sit in
+   and spread over the felt as a big dark blot. */
+.dirty-pill .chip::after, .dirty-tag .chip::after {
+	content: ''; position: absolute; inset: 20% 35% 30% 25%; background: #2c2a17aa; border-radius: 50%;
+}
+.dirty-pill, .dirty-tag, .bank-pill { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.dirty-pill .chip, .dirty-tag .chip { --cs: 1.2; margin: 0; display: inline-block; position: relative; }
+.dirty-pill { padding: 2px 8px; border-radius: 999px; background: #2c2f1d; border: 1px dashed var(--dirty); color: #d4dcaa; }
+.dirty-tag { color: #c9d39c; font-size: 0.95em; }
+.bank-pill { padding: 2px 8px; border-radius: 999px; background: #2a231b; border: 1px solid #e8b64c66; }
+.standings .banked { color: var(--gold); }
+
+/* The wash: a pot won with dirty chips in it. */
+.wash-pop {
+	position: absolute; left: 50%; top: 38%; z-index: 30; pointer-events: none;
+	display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
+	background: #12301f; border: 2px solid #5fd39a; color: #c9f5dc; font-weight: 800; font-size: 1.3em;
+	box-shadow: 0 0 24px #5fd39a66; animation: wash-pop 2.4s ease-out both;
+}
+.wash-pop .chip { --cs: 1.6; margin: 0; display: inline-block; }
+#table-view { position: relative; }
+@keyframes wash-pop {
+	0% { transform: translate(-50%, 10px) scale(0.6); opacity: 0; }
+	15% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
+	25% { transform: translate(-50%, 0) scale(1); }
+	80% { opacity: 1; }
+	100% { transform: translate(-50%, -40px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .wash-pop { animation: none; } }
+
+/* The rap sheet: your level and the XP bar. */
+.rap { display: grid; gap: 4px; padding: 8px 10px; background: #e8dcc0; color: #2a2116; border-radius: 4px; box-shadow: 2px 3px 0 #0006; font-family: "Courier New", monospace; }
+.rap .rap-level { font-size: 1.15em; letter-spacing: 0.1em; text-transform: uppercase; }
+.rap small { color: #5a4c3e; }
+.xp-bar { height: 10px; background: #0003; border: 1px solid #2a2116; }
+.xp-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #8a2a30 0 6px, #a8343b 6px 12px); }
+.rap.compact { padding: 6px 8px; }
+.crime-level { margin: 10px 0 0; font-size: 0.95em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+.crime-level.locked { color: var(--muted); }
+.crime-wait { color: var(--gold); font-weight: 600; }
+.crime-block { color: #ffb0a6 !important; }
+.bar-dlg .under-counter { background: #1c1410; border: 1px dashed var(--red); }
+
+/* The heist show: dirty bills, XP, the mugshot. */
+.grimy-bill { filter: grayscale(0.6) sepia(0.5) hue-rotate(35deg) brightness(0.85); }
+.heist-xp { color: var(--gold); font-size: 0.7em; margin-left: 6px; }
+.heist.mugshot { border-color: #e8dcc0; animation: mug-flash 0.5s ease-out both; }
+@keyframes mug-flash { 0% { background: #fff; } 100% { background: var(--panel, #1f1a15); } }
+.mug { display: flex; justify-content: center; padding: 10px 0; }
+.mug-chart {
+	position: relative; width: 200px; height: 170px; display: flex; justify-content: center; align-items: flex-end;
+	background: repeating-linear-gradient(#cfc6b0 0 18px, #bdb39b 18px 19px); border: 3px solid #2a2116;
+}
+.mug-chart .spr { --sz: 120px; margin-bottom: 26px; }
+.mug-plate { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); background: #111; color: #f3ece0; padding: 2px 10px; display: grid; text-align: center; font-family: "Courier New", monospace; line-height: 1.1; }
+.mug-plate small { color: var(--gold); letter-spacing: 0.15em; }
+
+/* The dead, in a chalk outline. */
+.stage .fig.dead { filter: grayscale(1) brightness(0.8); }
+.stage .fig.dead::before { content: ''; position: absolute; inset: 30% -10% -4% -10%; border: 2px dashed #f3ece0cc; border-radius: 40%; }
+
+/* The front page: a shot ended the night. */
+.panel.final.paper { max-width: 560px; background: #efe6cf; color: #1d1a14; font-family: Georgia, "Times New Roman", serif; border: 1px solid #a89a78; }
+.panel.final.paper h2 { color: #1d1a14; font-size: 1.1em; text-transform: uppercase; letter-spacing: 0.12em; border-top: 2px solid #1d1a14; padding-top: 6px; }
+.panel.final.paper .final-standings li { border-color: #1d1a1433; }
+.panel.final.paper .final-standings li.me { color: #8a2a30; }
+.panel.final.paper .final-records { color: #4a4232; }
+.panel.final.paper .net.up { color: #1d6b3f; }
+.panel.final.paper .net.down { color: #8a2a30; }
+.panel.final.paper .hint { color: #4a4232; }
+.masthead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; border-bottom: 3px double #1d1a14; padding-bottom: 4px; }
+.masthead b { font-family: "Old English Text MT", "UnifrakturCook", Georgia, serif; font-size: 1.7em; text-align: center; }
+.masthead small { font-size: 0.7em; text-transform: uppercase; letter-spacing: 0.05em; }
+.masthead small:last-child { text-align: right; }
+.headline { margin: 8px 0 2px; font-size: 2.1em; line-height: 1; text-align: center; font-weight: 900; letter-spacing: 0.02em; }
+.subhead { margin: 0 0 8px; text-align: center; font-style: italic; }
+.paper-pic { display: flex; justify-content: center; align-items: flex-end; gap: 18px; height: 110px; background: #d8ccae; border: 1px solid #1d1a14; filter: grayscale(1) contrast(1.15); margin-bottom: 8px; }
+.paper-pic .spr { --sz: 96px; }
+.paper-pic .spr.down { transform: rotate(90deg) translateX(20px); }
+.story { column-count: 2; column-gap: 16px; text-align: justify; font-size: 0.92em; margin: 0 0 10px; }
+.story::first-letter { font-size: 2.4em; float: left; line-height: 0.9; margin-right: 4px; font-weight: 900; }
+
+/* ---------- Five Card Draw and Blackjack Duel ---------- */
+/* At your draw: click a card to swap it. Picked cards lift and get a red frame. */
+.card.pickable { cursor: pointer; transition: transform 0.12s; }
+.card.pickable:hover { transform: translateY(-4px); }
+.card.picked, .card.picked:hover { transform: translateY(-12px); outline: 3px solid #ff7a6b; outline-offset: 1px; opacity: 0.8; }
+.card.pickable:focus-visible { outline: 3px solid var(--gold); }
+/* Blackjack: two seats face to face, the cards a bit bigger. */
+.bj .seat .card { --w: clamp(30px, 4.4vw, 50px); }
+.bj .seat .tag { font-size: 1em; font-weight: 700; }
+
+/* ---------- the Bank window, laid out ---------- */
+.bank > .bank-head { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 14px; font-size: 1.4em; }
+.bank > .bank-head .bank-art { transform: scale(0.8); margin: -10px -8px; }
+/* The vault: three money tiles, then a row each to put money in and take it out. */
+.bank .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+.bank .stat { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); }
+.bank .stat small { color: var(--muted); font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.06em; }
+.bank .stat b { font-size: 1.1em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bank .stat.banked b { color: var(--gold); }
+.bank .stat.dirty b { color: #b8c48a; }
+.bank .move-row { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.bank .move-label { font-weight: 700; font-size: 0.9em; }
+.bank .move-btns { display: flex; gap: 6px; }
+.bank .move-btns button:first-child { flex: 1; }
+/* Crime: the rap sheet and what's stopping you up top, then a grid of jobs per level. */
+.crime-card { gap: 10px; }
+.crime-top { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+.crime-status { display: grid; gap: 6px; justify-items: start; }
+.crime-status p { margin: 0; }
+.crime-ready { color: #9fd49a; font-weight: 600; }
+.crime-block { color: #ffb0a6; font-weight: 600; }
+.crime-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .crime-grid { grid-template-columns: minmax(0, 1fr); } }
+.crime-grid .crime-opt { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-top: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(0, 0, 0, 0.22); }
+.crime-grid .crime-opt.locked { opacity: 0.5; }
+.crime-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.crime-head .odds-up { font-size: 0.85em; color: #7bd88f; }
+.crime-head .odds { font-size: 0.8em; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(232, 182, 76, 0.15); color: var(--gold); white-space: nowrap; }
+.crime-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: 0.86em; }
+.crime-facts dt { color: var(--muted); }
+.crime-facts dd { margin: 0; }
+.crime-opt .pick-row { display: flex; gap: 6px; margin-top: auto; align-items: stretch; }
+.crime-opt .pick-row select { padding: 3px 8px; font-size: 0.85em; height: auto; }
+.crime-opt .pick-row select { flex: 1; min-width: 0; width: auto; }
+.crime-opt .pick-row button { flex: 1; }
+.crime-opt .pick-row select + button { flex: 0 0 auto; min-width: 64px; }
+.crime-level { margin: 4px 0 0; padding-bottom: 4px; border-bottom: 1px solid rgba(232, 182, 76, 0.25); }
+@media (max-width: 760px) { .crime-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* The gang at the pawn shop desk */
+.gang-card .gang-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.gang-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0008; }
+.gang-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gang-row > span { flex: 1 1 160px; }
+

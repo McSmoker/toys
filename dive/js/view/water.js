@@ -1,0 +1,46 @@
+// Everything that is water: the dome of colour around you, the surface from both sides, drifting specks, blood, torch glows.
+import * as THREE from 'three';
+import { U, COMMON } from './lit.js';
+
+export function dome() {
+	const m = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }',
+		fragmentShader: `varying vec3 vD; ${COMMON} void main(){ vec3 d = normalize(vD), c; if (uUnder > .5) c = waterCol(d, uCamY) + haze(d, 60.); else { c = skyCol(d); vec3 s = floor(d * 130.); float h = hash1(s.xy + s.z * 7.); c += vec3(.7, .75, .8) * step(.9965, h) * smoothstep(.45, 1., uLate) * smoothstep(.05, .4, d.y) * .5; } gl_FragColor = vec4(finish(c, gl_FragCoord.xy), 1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = -10; return m;
+}
+export function surface() {
+	const g = new THREE.PlaneGeometry(700, 700, 1, 1); g.rotateX(-Math.PI / 2);
+	const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+		fragmentShader: `varying vec3 vW; ${COMMON}
+	float h(vec2 p){ float t = uTime; return vnoise(p * .35 + t * .25) * 1.1 + vnoise(p * .9 - t * .42) * .5 + vnoise(p * 2.3 + vec2(t, -t) * .7) * .2; }
+	void main(){ vec2 p = vW.xz; float e = .12, a = h(p); vec3 v = vW - cameraPosition; float d = length(v); v /= d; float calm = exp(-d * .02); vec3 n = normalize(vec3((a - h(p + vec2(e, 0.))) * calm, e * 1.9, (a - h(p + vec2(0., e))) * calm)); vec3 c; float al;
+		if (uUnder > .5) { vec3 r = refract(v, -n, 1.33); float open = length(r) > .1 ? smoothstep(.0, .35, r.y) : 0.; vec3 sky = skyCol(normalize(vec3(r.x, max(r.y, .02), r.z))) * 1.3 + vec3(.1, .12, .1) * (1. - uLate); c = mix(waterCol(reflect(v, vec3(0, 1, 0)), cameraPosition.y) * 1.5, sky + waterCol(v, 0.) * .8, open); c = veil(c, vW, cameraPosition); al = mix(.92, .8, open); }
+		else { float f = pow(1. - max(dot(-v, n), 0.), 4.); vec3 r = reflect(v, n); r.y = abs(r.y); c = mix(mix(vec3(.012, .05, .07), vec3(.003, .008, .014), uLate), skyCol(normalize(r)), .1 + .85 * f); vec3 q = uLamp - vW; float l = length(q); c += vec3(1., .55, .22) * uLampI * (pow(max(dot(normalize(r), q / l), 0.), 40.) * 2.2 + .12) / (1. + l * l * .03); c = mix(c, skyCol(normalize(vec3(v.x, .03, v.z))) * .8, 1. - exp(-d * .006)); al = .8 + .2 * f; }
+		gl_FragColor = vec4(finish(c, gl_FragCoord.xy), al);\n#include <colorspace_fragment>\n}` })); m.renderOrder = 5; return m;
+}
+export function specks(count = 1500, span = 18) {
+	const g = new THREE.BufferGeometry(), p = new Float32Array(count * 3); for (let i = 0; i < p.length; i++) p[i] = Math.random() * span; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const uPx = { value: 400 };
+	const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uPx }, vertexShader: `varying float vA; varying vec3 vC; uniform float uPx; ${COMMON}
+	void main(){ float k = fract(position.x * 7.31 + position.y * 3.7), S = ${span.toFixed(1)}; vec3 w = position + vec3(sin(uTime * .13 + position.y) * .8, -uTime * (.05 + .07 * k), cos(uTime * .11 + position.x) * .8); w = mod(w - cameraPosition, S) - S * .5 + cameraPosition; vec4 v = viewMatrix * vec4(w, 1.); float d = -v.z; gl_Position = projectionMatrix * v; gl_PointSize = clamp((.012 + .022 * k * k) * uPx / max(d, .2), 1., 9.);
+		float t = torches(w); vC = vec3(.32, .5, .5) * daylight(w.y) * .16 + torchCol * t * .8; vA = smoothstep(S * .5, S * .22, length(w - cameraPosition)) * smoothstep(.25, .9, d) * step(w.y, -.1) * uUnder; }`,
+	fragmentShader: 'varying float vA; varying vec3 vC; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC, vA * smoothstep(1., .2, r));\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 7; m.px = uPx; return m;
+}
+// Blood hangs in the water, spreads, and only shows where there is light.
+export class Blood {
+	constructor(n = 2600) {
+		this.n = n; this.i = 0; const g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3); this.inf = new THREE.BufferAttribute(new Float32Array(n * 3).fill(-999), 3); g.setAttribute('position', this.pos); g.setAttribute('inf', this.inf); this.px = { value: 400 };
+		this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uPx: this.px }, vertexShader: `attribute vec3 inf; varying vec4 vC; varying float vS; uniform float uPx; ${COMMON}
+	void main(){ vS = inf.z * 37.; float age = uTime - inf.x, k = clamp(age / 42., 0., 1.); vec3 w = position + vec3(sin(inf.z * 9. + age * .2), -.25 * age * .12, cos(inf.z * 7. + age * .17)) * (.05 + .5 * sqrt(k)); vec4 v = viewMatrix * vec4(w, 1.); float d = -v.z; gl_Position = projectionMatrix * v; float size = (.16 + .5 * sqrt(k)) * (.6 + .5 * inf.y); gl_PointSize = clamp(size * uPx / max(d, .3), 1., 160.);
+		float l = torches(w) * 2.4 + daylight(w.y) * .3; vec3 c = vec3(.62, .022, .018) * l; c = veil(c, w, cameraPosition); float a = (1. - k) * (1. - k) * .5 * min(1., .35 + inf.y) * smoothstep(.3, 1.2, d) * exp(-d * .05) * smoothstep(0., .5, age) * step(0., inf.x) * smoothstep(.0, .035, l); vC = vec4(c, a * uUnder); }`,
+		fragmentShader: 'varying vec4 vC; varying float vS; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); } void main(){ vec2 q = gl_PointCoord - .5; float r = length(q) * 2.; float a = smoothstep(1., .0, r) * smoothstep(.2, .85, n(q * 5. + vS) * .65 + n(q * 11. - vS) * .35 + .22 * (1. - r)); gl_FragColor = vec4(vC.rgb, vC.a * a * 2.2);\n#include <colorspace_fragment>\n}' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+	}
+	add(x, y, z, m, age = 0) { for (let j = 0; j < 4 + Math.round(m * 2.5); j++) { const i = (this.i = (this.i + 1) % this.n), s = 0.45 + m * 0.1; this.pos.setXYZ(i, x + (Math.random() - 0.5) * s, y + (Math.random() - 0.5) * s, z + (Math.random() - 0.5) * s); this.inf.setXYZ(i, U.uTime.value - age, Math.min(2, m), Math.random()); } this.pos.needsUpdate = this.inf.needsUpdate = true; }
+}
+// Somebody's torch: a point that carries far, and close by the beam itself.
+const glowTex = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.12, '#ffffffc0'); g.addColorStop(0.4, '#ffffff30'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (t = new THREE.CanvasTexture(c)); }; })();
+export function glow(color, size) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); s.renderOrder = 8; return s; }
+export class Lights { // the lights of others, up to eight; the three nearest also light things up
+	constructor(scene) { this.list = []; for (let i = 0; i < 6; i++) { const g = new THREE.ConeGeometry(1, 1, 28, 1, true); g.translate(0, -0.5, 0); g.rotateX(Math.PI / 2); const beam = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { a: { value: 0 } }, vertexShader: 'varying float vZ; varying vec3 vN, vV; void main(){ vZ = -position.z; vN = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.); vV = v.xyz; gl_Position = projectionMatrix * v; }', fragmentShader: 'varying float vZ; varying vec3 vN, vV; uniform float a; void main(){ float vF = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(.62, .8, .82), a * pow(1. - vZ, 2.2) * vF * vF);\n#include <colorspace_fragment>\n}' })), spot = glow(0xe8f4ee, 1); beam.renderOrder = 7; scene.add(beam, spot); beam.visible = spot.visible = false; this.list.push({ beam, spot }); } }
+	set(lights, cam, under) { // [{ x, y, z, d: direction }]
+		this.list.forEach((o, i) => { const l = lights[i]; o.beam.visible = o.spot.visible = !!l; if (!l) return; const dx = cam.x - l.x, dy = cam.y - l.y, dz = cam.z - l.z, n = Math.hypot(dx, dy, dz) || 1, face = Math.max(0, (dx * l.d.x + dy * l.d.y + dz * l.d.z) / n), k = Math.exp(-n / 30); o.spot.position.set(l.x, l.y, l.z); o.spot.scale.setScalar((0.5 + n * 0.055) * (0.75 + 1.6 * face * face)); o.spot.material.opacity = Math.min(1, k * (0.35 + 1.4 * face) * (under ? 1 : 0.7));
+			o.beam.position.set(l.x, l.y, l.z); o.beam.lookAt(l.x - l.d.x, l.y - l.d.y, l.z - l.d.z); o.beam.scale.set(3.1, 3.1, 9.5); o.beam.material.uniforms.a.value = 0.2 * Math.exp(-n / 13) * Math.min(1, n / 3); }); // the cone points along -z of its own frame
+	}
+}

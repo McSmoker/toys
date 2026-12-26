@@ -11,17 +11,19 @@ export const G = names(`tick rng seed scene st mode diff ff nstart floor route r
 export const GS = 224; // wave queue lives at Q0, inside the globals
 export const Q0 = 112, QN = 100;
 export const P = names(`on ch alt skin inp prv tl tr td meter combo combot score pick cur sel ready vote choice wins stock buys team
-	carry kos lastk mash styl hist0 hist1 hist2 hist3 dead sup hold out tag bot`);
-export const PERK0 = 40, NPERK = 64, STAT0 = 104, NSTAT = 28, OFFER0 = 132, SHOP0 = 136, PS = 160;
+	mi mu lb lt styl os free dead sup hold out bot lastk`);
+export const PERK0 = 40, NPERK = 64, STAT0 = 104, NSTAT = 28, OFFER0 = 132, SHOP0 = 136, MOT0 = 144, NMOT = 16, PS = 192;
 export const STAT = names(`dmg taken kills friend coins env steals revives search props parry deaths maxc food throws grabbed cofriend supers dodges air hits blocks wall team floors time glass presses`);
 export const E = names(`t k st f mv x y z vx vy vz fc hp mhp hs sn tm ow h0 h1 h2 tg gr gb iv jg bn lb ai a1 a2 a3 cd el it iu bf wt sh br sl
-	cm bb bt rn aa hc gd ph c1 c2 c3 sc sct rv dt fl hx hz ar sp w hh dg ld lk wb tk life pal ty gg xt dbl mash`);
-export const ES = 80, P0 = GS, E0 = GS + NP * PS, SIZE = E0 + NE * ES;
+	cm bb bt rn aa hc gd ph mo mf sg us sa cn tp fh pu slp gl ad sb sc sct rv dt fl hx ar w hh ld wb tk life pal gg xt dbl mash`);
+export const ES = 88, P0 = GS, E0 = GS + NP * PS, SIZE = E0 + NE * ES;
 export const T = names('none fighter enemy prop shot pick hazard glass');
 export const ST = names(`idle walk run jump attack hurt air down getup block dodge hold held ko out dizzy spawn revive search land taunt win ride flee stand`);
 export const SC = names('none fight story shop vote choose ending results over versus vsend train');
+// The power bar: three segments. A heavy special costs one, the super all of them.
+export const SEG = 1000, FULL = 3000;
 export const MODE = names('story endless rush daily versus train');
-export const B = { L: 1, R: 2, U: 4, D: 8, light: 16, heavy: 32, jump: 64, grab: 128, dodge: 256, special: 512, block: 1024, super: 2048, start: 4096 };
+export const B = { L: 1, R: 2, U: 4, D: 8, weak: 16, medium: 32, jump: 64, grab: 128, dodge: 256, heavy: 512, block: 1024, super: 2048, start: 4096 };
 
 export let S = null, EV = null;
 export const bind = (s, ev) => { S = s; EV = ev; };

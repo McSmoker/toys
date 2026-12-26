@@ -1,248 +1,36 @@
-// Fighters and their moves, as data. The engine knows nothing about any one fighter.
-// m(name, anim, startup, active, recovery, [x0, x1, y0, y1], damage, reaction, pushX, pushY, options)
-// Boxes are pixels in front of the feet. Pushes are pixels a tick * 10.
-// Reactions: L flinch, H stagger, U launch, K knock away, S spike (floor bounce), W blast (wall bounce), D dizzy, N nothing.
-// Options: v:[[frame, speedX*10, speedY*10?]] own movement, z depth reach, rh hits again every n ticks, i:[from,to] can't be hit,
-//   ar:[from,to] doesn't flinch, pr:[[frame, shot, x, y, vx*10, vy*10]], fx status (wet shock burn cold), cd cooldown, hs extra hit-stop,
-//   air / land, wv shockwave radius on active, pull toward, heal, buff ticks, ctr counter window, fin the last hit [reaction, dmg, x, y]
-export const SLOTS = 'L1 L2 L3 L4 E1 E2 E3 H1 H2 BK RL RH AL AM AH GR PM TF TB TS SN SF SV SA SU DA WK'.split(' ');
-export const m = (n, an, su, ac, rc, b, d, r, kx, ky, o) => ({ n, an, su, ac, rc, b, d, r, kx, ky, ...o });
+// Fighters and their moves, as data. The engine knows nothing about any one fighter. How to read a move: make.js.
+import { m, SLOTS, GROUPS } from './make.js';
+import anne from './fighters/anne.js';
+import anna from './fighters/anna.js';
+import dolores from './fighters/dolores.js';
+import ribbit from './fighters/ribbit.js';
+import marv from './fighters/marv.js';
+import octavia from './fighters/octavia.js';
+import gus from './fighters/gus.js';
+import juno from './fighters/juno.js';
+export { m, SLOTS, GROUPS };
 
-export const FIGHTERS = [
-	{ id: 'anne', name: 'Anne', job: 'Software', type: 'wild', hp: 200, walk: 21, run: 40, jump: 58, trait: 'Hotfix: every special can cancel into another special.',
-		how: 'All-rounder. Short strings, honest range, specials that chain into each other.', free: 1, hotfix: 1, w: 1, cost: 0, moves: {
-		L1: m('Ping', 'jab', 4, 3, 7, [6, 38, 30, 56], 5, 'L', 12, 0, { v: [[2, 14]] }),
-		L2: m('Pong', 'cross', 4, 3, 9, [6, 42, 28, 56], 5, 'L', 14, 0, { v: [[2, 18]] }),
-		L3: m('Merge', 'hook', 6, 3, 11, [4, 40, 26, 58], 7, 'H', 16, 0, { v: [[3, 22]] }),
-		L4: m('Force Push', 'thrust', 8, 4, 16, [6, 50, 20, 54], 12, 'K', 62, 34, { v: [[5, 40]], hs: 4 }),
-		E1: m('Pop the Stack', 'upper', 7, 4, 18, [2, 36, 16, 78], 9, 'U', 12, 70, { v: [[4, 18]], hs: 3 }),
-		E2: m('Sweep Bugs', 'sweep', 7, 4, 16, [0, 46, 0, 22], 9, 'K', 22, 36, { z: 18 }),
-		E3: m('Hard Reset', 'overhead', 11, 4, 20, [4, 46, 6, 74], 16, 'S', 20, -60, { v: [[7, 26]], hs: 6 }),
-		H1: m('Heavy Load', 'hook', 11, 4, 14, [4, 46, 22, 62], 13, 'H', 30, 0, { v: [[6, 28]], hs: 3 }),
-		H2: m('Stack Smash', 'haymaker', 13, 4, 20, [4, 52, 18, 62], 18, 'W', 80, 30, { v: [[8, 36]], hs: 6 }),
-		BK: m('Rollback', 'backfist', 6, 4, 14, [2, 44, 24, 60], 10, 'K', 48, 30, {}),
-		RL: m('Fast Forward', 'dashpunch', 5, 7, 14, [4, 44, 24, 56], 10, 'K', 46, 32, { v: [[1, 52], [12, 20]] }),
-		RH: m('Slide Deploy', 'slide', 5, 14, 14, [0, 40, 0, 26], 11, 'U', 18, 58, { v: [[1, 56], [16, 20]], z: 16 }),
-		AL: m('Hover State', 'airkick', 4, 8, 6, [2, 38, 4, 46], 7, 'L', 14, 20, { air: 1 }),
-		AM: m('Double Click', 'airhook', 4, 5, 8, [2, 40, 10, 56], 7, 'L', 14, 26, { air: 1 }),
-		AH: m('Drop Table', 'axe', 7, 8, 10, [0, 40, -14, 46], 12, 'S', 18, -70, { air: 1, hs: 4 }),
-		PM: m('Knee Jerk', 'knee', 5, 3, 9, [0, 34, 10, 50], 5, 'N', 0, 0, {}),
-		TF: m('Cut & Paste', 'throwf', 10, 2, 14, [], 14, 'K', 90, 42, {}),
-		TB: m('Undo', 'throwb', 12, 2, 14, [], 14, 'K', 90, 46, {}),
-		TS: m('Print Screen', 'slam', 16, 3, 18, [], 22, 'S', 10, -70, { wv: 46 }),
-		SN: m('Rubber Duck', 'throwitem', 9, 2, 14, [], 0, 'N', 0, 0, { pr: [[9, 'duck', 24, 40, 62, 8]], cd: 130 }),
-		SF: m('Sprint Review', 'spinfwd', 6, 22, 14, [-8, 40, 12, 60], 6, 'L', 24, 14, { vd: 65, v: [[2, 44], [26, 10]], rh: 6, z: 18, cd: 180, ar: [4, 26] }),
-		SV: m('Kernel Panic', 'uppercutj', 4, 14, 22, [0, 38, 8, 90], 9, 'U', 10, 76, { v: [[3, 14, 62]], rh: 6, i: [0, 9], cd: 200, air: 2 }),
-		SA: m('Crash to Desktop', 'dive', 6, 30, 14, [-4, 34, -10, 40], 15, 'S', 20, -70, { v: [[5, 34, -90]], air: 1, land: 1, wv: 40, cd: 160 }),
-		SU: m('It Works on My Machine', 'barrage', 14, 66, 26, [0, 78, 0, 84], 7, 'L', 6, 10, { rh: 6, z: 34, i: [0, 90], fin: ['W', 26, 100, 60], pr: [[20, 'duck', 24, 50, 66, 14], [40, 'duck', 24, 36, 66, 4], [60, 'duck', 24, 60, 66, 20]] }),
-		DA: m('Patch', 'elbow', 4, 4, 13, [0, 38, 18, 54], 8, 'H', 26, 0, { v: [[1, 40]] }),
-		WK: m('Reboot', 'spin', 5, 8, 14, [-36, 40, 0, 50], 7, 'K', 46, 30, { i: [0, 13], z: 22 }) } },
+export const FIGHTERS = [anne, anna, ribbit, dolores, marv, octavia, gus, juno];
 
-	{ id: 'anna', name: 'Anna', job: 'Design', type: 'fast', hp: 180, walk: 24, run: 47, jump: 64, trait: 'Airborne: jumps twice, and air attacks chain three times.',
-		how: 'Quick kicks and long air juggles. Weak shoves, so stay on top of them.', free: 1, djump: 1, airchain: 3, w: 0, cost: 0, moves: {
-		L1: m('Nudge', 'lowkick', 3, 3, 7, [4, 40, 8, 36], 5, 'L', 10, 0, { v: [[1, 16]] }),
-		L2: m('Snap to Grid', 'sidekick', 4, 3, 8, [6, 46, 24, 54], 5, 'L', 10, 0, { v: [[1, 18]] }),
-		L3: m('Kerning', 'roundkick', 5, 4, 9, [4, 46, 32, 66], 6, 'L', 10, 0, { v: [[1, 18]] }),
-		L4: m('Drop Shadow', 'spinkick', 7, 5, 14, [0, 50, 26, 64], 10, 'K', 52, 36, { v: [[3, 34]], z: 18, hs: 3 }),
-		E1: m('Ascender', 'flipkick', 6, 6, 16, [0, 40, 10, 84], 8, 'U', 10, 78, { v: [[4, 8, 40]], hs: 3 }),
-		E2: m('Crop', 'splitkick', 6, 4, 14, [-30, 46, 10, 48], 8, 'H', 26, 0, { z: 20 }),
-		E3: m('Full Bleed', 'axe', 9, 5, 16, [2, 48, 0, 76], 13, 'S', 14, -56, { v: [[4, 26]], hs: 5 }),
-		H1: m('Bold', 'roundkick', 9, 4, 13, [4, 52, 26, 66], 11, 'H', 26, 0, { v: [[4, 30]], hs: 2 }),
-		H2: m('Extra Bold', 'spinkick', 11, 5, 17, [0, 54, 22, 66], 15, 'W', 74, 34, { v: [[5, 40]], hs: 5, z: 18 }),
-		BK: m('Mirror', 'backkick', 6, 4, 13, [4, 50, 18, 54], 9, 'K', 54, 28, {}),
-		RL: m('Swipe', 'flykick', 4, 12, 12, [2, 44, 16, 50], 9, 'K', 44, 34, { v: [[1, 60, 18]] }),
-		RH: m('Cartwheel', 'cartwheel', 5, 16, 12, [-14, 34, 4, 70], 6, 'U', 14, 64, { v: [[1, 50]], rh: 8, z: 16 }),
-		AL: m('Float Left', 'airkick', 3, 6, 5, [0, 42, 4, 48], 5, 'L', 10, 30, { air: 1 }),
-		AM: m('Float Right', 'airhook', 3, 6, 5, [0, 44, 12, 60], 5, 'L', 10, 34, { air: 1 }),
-		AH: m('Descender', 'axe', 6, 7, 9, [0, 42, -18, 46], 10, 'S', 14, -76, { air: 1, hs: 4 }),
-		PM: m('Knee', 'knee', 4, 3, 7, [0, 34, 10, 50], 4, 'N', 0, 0, {}),
-		TF: m('Head Scissors', 'flipkick', 12, 2, 14, [], 13, 'K', 84, 50, {}),
-		TB: m('Flip Horizontal', 'throwb', 10, 2, 12, [], 12, 'K', 88, 46, {}),
-		TS: m('Launch Page', 'upper', 9, 2, 14, [], 10, 'U', 8, 92, {}),
-		SN: m('Colour Picker', 'spinkick', 6, 18, 10, [-40, 46, 14, 60], 5, 'L', 8, 24, { rh: 6, z: 24, cd: 140 }),
-		SF: m('Smooth Scroll', 'flykick', 4, 14, 10, [0, 44, 10, 52], 12, 'H', 20, 18, { v: [[1, 88, 10], [15, 20]], i: [0, 5], cd: 130 }),
-		SV: m('Rise Above', 'flipkick', 4, 12, 16, [-6, 40, 4, 90], 7, 'U', 8, 82, { v: [[2, 12, 70]], rh: 5, i: [0, 8], cd: 170, air: 2 }),
-		SA: m('Tailspin', 'spinkick', 3, 24, 8, [-36, 40, -6, 46], 4, 'L', 10, 30, { v: [[1, 26, 26]], rh: 5, air: 1, z: 20, cd: 150 }),
-		SU: m('The Rebrand', 'whirl', 12, 70, 20, [-60, 66, 0, 96], 6, 'L', 4, 24, { rh: 5, z: 44, i: [0, 90], v: [[12, 22]], fin: ['U', 24, 40, 100] }),
-		DA: m('Tab Switch', 'lowkick', 3, 4, 11, [0, 42, 0, 34], 7, 'H', 16, 0, { v: [[1, 48]] }),
-		WK: m('Refresh', 'splitkick', 4, 8, 12, [-40, 42, 0, 50], 6, 'K', 40, 32, { i: [0, 12], z: 22 }) } },
-
-	{ id: 'ribbit', name: 'Ribbit', job: 'Unclear', type: 'wild', hp: 195, walk: 22, run: 42, jump: 78, trait: 'Hopper: leaps over everything, and landing on heads bounces.',
-		how: 'Jump a lot. The tongue drags people in; stomps bounce you straight back up.', free: 1, stomp: 1, w: 0, cost: 0, moves: {
-		L1: m('Bap', 'jab', 4, 3, 6, [4, 36, 20, 50], 5, 'L', 10, 0, { v: [[2, 12]] }),
-		L2: m('Bap Bap', 'cross', 4, 3, 7, [4, 40, 20, 50], 5, 'L', 10, 0, { v: [[2, 14]] }),
-		L3: m('Hop Kick', 'airkick', 5, 5, 10, [2, 44, 14, 52], 8, 'H', 16, 0, { v: [[1, 26, 26]] }),
-		L4: m('Both Feet', 'dropkick', 7, 7, 18, [4, 52, 16, 50], 13, 'W', 70, 30, { v: [[4, 40, 24]], hs: 4 }),
-		E1: m('Lily Leap', 'uppercutj', 6, 8, 16, [0, 36, 10, 84], 9, 'U', 8, 80, { v: [[4, 10, 60]] }),
-		E2: m('Belly Flop', 'flop', 9, 5, 18, [-10, 44, 0, 30], 10, 'K', 30, 38, { v: [[4, 40, 20]], z: 20, wv: 34 }),
-		E3: m('Croak', 'shout', 8, 6, 18, [0, 64, 0, 64], 11, 'K', 70, 30, { z: 26, hs: 3 }),
-		H1: m('Tongue Lash', 'tongue', 10, 5, 13, [8, 82, 26, 46], 10, 'H', 8, 0, { z: 10, pull: 30 }),
-		H2: m('Tongue Whip', 'tongue', 9, 6, 17, [8, 86, 20, 56], 12, 'U', -14, 64, { z: 12 }),
-		BK: m('Donkey Hop', 'backkick', 6, 5, 13, [4, 46, 12, 46], 9, 'K', 50, 34, {}),
-		RL: m('Leapfrog', 'flykick', 4, 14, 10, [0, 38, 6, 46], 9, 'H', 26, 0, { v: [[1, 52, 36]] }),
-		RH: m('Cannonball', 'ball', 6, 22, 14, [-16, 24, 0, 44], 13, 'K', 56, 44, { v: [[2, 62, 30]], z: 18 }),
-		AL: m('Flutter', 'airkick', 4, 9, 5, [0, 36, 0, 40], 6, 'L', 12, 22, { air: 1 }),
-		AM: m('Air Bap', 'airhook', 4, 5, 6, [0, 38, 10, 52], 6, 'L', 12, 26, { air: 1 }),
-		AH: m('Stomp', 'stomp', 4, 26, 6, [-14, 20, -14, 14], 12, 'S', 6, -60, { air: 1, v: [[4, 6, -76]], bounce: 74, hs: 3 }),
-		PM: m('Lick', 'headbutt', 5, 3, 8, [0, 34, 10, 50], 4, 'N', 0, 0, { heal: 1 }),
-		TF: m('Fling', 'throwf', 9, 2, 13, [], 12, 'K', 98, 40, {}),
-		TB: m('Over You Go', 'throwb', 10, 2, 13, [], 12, 'K', 92, 50, {}),
-		TS: m('Piggyback', 'slam', 18, 3, 16, [], 20, 'S', 8, -70, { v: [[4, 0, 60]], wv: 44 }),
-		SN: m('Snack Time', 'tongue', 8, 6, 14, [8, 150, 18, 56], 10, 'L', 0, 0, { z: 14, pull: 92, cd: 140 }),
-		SF: m('Big Hop', 'ball', 6, 30, 12, [-18, 22, -8, 40], 11, 'K', 44, 48, { v: [[3, 46, 70]], land: 1, wv: 46, i: [0, 8], cd: 170 }),
-		SV: m('Bubble Bath', 'shout', 9, 3, 16, [], 0, 'N', 0, 0, { pr: [[9, 'bubble', 20, 40, 22, 4], [12, 'bubble', 20, 52, 16, 8], [15, 'bubble', 20, 28, 28, 2]], cd: 220 }),
-		SA: m('Meteor Frog', 'ball', 4, 44, 14, [-22, 24, -12, 36], 16, 'S', 14, -70, { v: [[4, 10, -100]], air: 1, land: 1, wv: 56, cd: 170 }),
-		SU: m('Plague of One', 'whirl', 14, 84, 22, [-90, 94, 0, 90], 8, 'L', 6, 30, { rh: 9, z: 60, i: [0, 110], v: [[14, 14, 60]], fin: ['S', 28, 20, -90], pr: [[24, 'frog', 0, 90, 30, 10], [40, 'frog', 0, 90, -30, 10], [56, 'frog', 0, 90, 44, 20], [70, 'frog', 0, 90, -44, 20]] }),
-		DA: m('Slip Kick', 'slide', 4, 7, 11, [0, 38, 0, 24], 7, 'K', 24, 34, { v: [[1, 46]] }),
-		WK: m('Spring', 'uppercutj', 4, 9, 14, [-24, 30, 0, 74], 7, 'U', 20, 60, { i: [0, 13], v: [[2, 0, 50]], z: 20 }) } },
-
-	{ id: 'dolores', name: 'Dolores', job: 'Payroll', type: 'power', hp: 260, walk: 16, run: 29, jump: 50, trait: 'Long hugs: walks around with whoever she grabbed, and nobody shakes loose.',
-		how: 'Slow and enormous. Grab first, ask later. Heavies shrug off small hits.', free: 1, carry: 1, grabr: 14, w: 3, cost: 0, moves: {
-		L1: m('Tut', 'slap', 5, 4, 9, [4, 44, 28, 62], 7, 'L', 14, 0, { v: [[2, 14]] }),
-		L2: m('Tut Tut', 'backfist', 6, 4, 10, [4, 48, 28, 64], 8, 'L', 16, 0, { v: [[2, 16]] }),
-		L3: m('Handbag', 'swing', 9, 5, 17, [0, 58, 20, 66], 14, 'K', 58, 36, { v: [[5, 26]], z: 18, hs: 4 }),
-		E1: m('Up You Get', 'upper', 9, 4, 19, [2, 42, 14, 80], 12, 'U', 8, 68, { hs: 4 }),
-		E2: m('Hip Check', 'hipcheck', 9, 5, 18, [0, 44, 10, 54], 16, 'W', 90, 28, { v: [[5, 44]], hs: 5, ar: [2, 14] }),
-		H1: m('Audit', 'overhead', 14, 5, 18, [4, 52, 6, 80], 20, 'S', 16, -56, { v: [[8, 24]], hs: 6, ar: [4, 18], z: 18 }),
-		H2: m('Final Notice', 'doublefist', 17, 5, 22, [0, 56, 6, 76], 26, 'W', 92, 36, { v: [[10, 34]], hs: 8, ar: [4, 22], z: 20 }),
-		BK: m('Elbows Out', 'elbow', 7, 4, 16, [2, 44, 24, 62], 13, 'K', 50, 28, { ar: [2, 10] }),
-		RL: m('Coming Through', 'shoulder', 6, 16, 16, [0, 42, 8, 60], 13, 'K', 60, 34, { v: [[1, 42], [22, 14]], ar: [1, 22], z: 18 }),
-		RH: m('Lariat', 'lariat', 9, 16, 18, [-30, 46, 34, 68], 17, 'K', 50, 44, { v: [[2, 40], [24, 10]], ar: [1, 24], z: 20, hs: 4 }),
-		AL: m('Elbow Drop', 'airelbow', 6, 10, 9, [0, 38, -4, 44], 10, 'H', 18, 0, { air: 1 }),
-		AH: m('Seat Taken', 'flop', 8, 30, 14, [-24, 30, -10, 30], 18, 'S', 14, -60, { air: 1, land: 1, wv: 44, z: 20 }),
-		PM: m('Scold', 'headbutt', 7, 3, 9, [0, 34, 10, 50], 9, 'N', 0, 0, { hs: 3 }),
-		TF: m('Return to Sender', 'throwf', 11, 2, 16, [], 22, 'K', 108, 44, {}),
-		TB: m('Suplex Expense', 'suplex', 16, 3, 18, [], 28, 'S', -30, -70, { wv: 50 }),
-		TS: m('Balance the Books', 'slam', 20, 3, 20, [], 34, 'S', 6, -80, { wv: 64 }),
-		SN: m('Hug It Out', 'hugspin', 8, 26, 16, [-42, 46, 10, 70], 7, 'L', 6, 0, { rh: 6, z: 24, pull: 14, ar: [0, 34], fin: ['K', 10, 80, 40], cd: 200 }),
-		SF: m('Payday', 'shoulder', 9, 20, 18, [0, 46, 6, 66], 22, 'W', 100, 34, { v: [[8, 64], [28, 10]], ar: [0, 30], z: 20, hs: 6, cd: 230 }),
-		SV: m('Quarter End', 'groundpound', 13, 4, 22, [-70, 74, 0, 24], 16, 'U', 10, 62, { z: 44, wv: 78, ar: [0, 20], cd: 260 }),
-		SA: m('Big Entry', 'flop', 6, 40, 16, [-34, 38, -10, 34], 20, 'K', 50, 46, { v: [[5, 10, -90]], air: 1, land: 1, wv: 70, cd: 200 }),
-		SU: m('Thirty-One Years of Service', 'groundpound', 20, 60, 28, [-130, 134, 0, 60], 13, 'U', 8, 50, { rh: 14, z: 80, i: [0, 108], wv: 140, fin: ['W', 34, 110, 60] }),
-		DA: m('Excuse Me', 'hipcheck', 6, 5, 15, [0, 42, 8, 50], 12, 'K', 46, 26, { v: [[1, 36]], ar: [0, 10] }),
-		WK: m('Not Finished', 'swing', 7, 7, 16, [-40, 50, 0, 56], 11, 'K', 56, 32, { i: [0, 14], z: 22 }) } },
-
-	{ id: 'marv', name: 'Marv', job: 'IT Support', type: 'tech', hp: 175, walk: 19, run: 36, jump: 54, trait: 'Gadgets: leaves routers and sockets behind that fight for him.',
-		how: 'Keep your distance. Set traps, zap whoever walks in, and call the drone.', cost: 60, w: 1, moves: {
-		L1: m('Click', 'jab', 5, 3, 8, [6, 40, 28, 54], 4, 'L', 14, 0, {}),
-		L2: m('Double Click', 'cross', 5, 3, 9, [6, 44, 28, 54], 5, 'L', 16, 0, {}),
-		L3: m('Cable Whip', 'whip', 8, 5, 14, [10, 92, 18, 50], 8, 'H', 28, 0, { fx: 'shock' }),
-		L4: m('Unplug', 'whip', 9, 5, 17, [10, 98, 14, 56], 11, 'K', 60, 32, { fx: 'shock', hs: 3 }),
-		E1: m('Pull the Plug', 'upper', 8, 4, 18, [2, 48, 10, 78], 8, 'U', 6, 66, {}),
-		E2: m('Trip Hazard', 'whipl', 9, 5, 17, [6, 104, 0, 20], 8, 'K', 10, 32, { pull: 20 }),
-		E3: m('Surge', 'thrust', 10, 5, 18, [4, 60, 10, 60], 13, 'D', 10, 0, { fx: 'shock', hs: 5 }),
-		H1: m('Keyboard Slam', 'overhead', 12, 4, 15, [4, 50, 6, 72], 13, 'H', 24, 0, { hs: 3, v: [[6, 20]] }),
-		H2: m('Escape Key', 'haymaker', 12, 4, 19, [4, 56, 14, 62], 15, 'W', 82, 32, { hs: 5 }),
-		BK: m('Back Up', 'backfist', 6, 4, 13, [2, 46, 24, 58], 8, 'K', 56, 26, {}),
-		RL: m('Wheelie Chair', 'dashpunch', 6, 12, 14, [2, 42, 12, 50], 9, 'K', 48, 30, { v: [[1, 52]] }),
-		RH: m('Lasso', 'whip', 10, 6, 15, [8, 116, 14, 58], 10, 'H', 0, 0, { pull: 70, v: [[1, 24]] }),
-		AL: m('Dongle', 'airhook', 5, 7, 7, [0, 44, 0, 48], 6, 'L', 14, 20, { air: 1 }),
-		AM: m('Adapter', 'whip', 5, 5, 8, [6, 80, -6, 44], 6, 'L', 14, 22, { air: 1 }),
-		AH: m('Drop Packet', 'axe', 7, 7, 10, [0, 44, -20, 44], 11, 'S', 14, -66, { air: 1, pr: [[7, 'spark', 10, 0, 20, -40]] }),
-		PM: m('Static', 'headbutt', 6, 3, 8, [0, 34, 10, 50], 5, 'N', 0, 0, { fx: 'shock' }),
-		TF: m('Eject', 'throwf', 10, 2, 14, [], 12, 'K', 100, 40, {}),
-		TB: m('Recycle Bin', 'throwb', 11, 2, 14, [], 12, 'K', 96, 46, {}),
-		TS: m('Force Quit', 'slam', 16, 3, 17, [], 18, 'S', 8, -70, { wv: 44, fx: 'shock' }),
-		SN: m('Router', 'place', 12, 2, 12, [], 0, 'N', 0, 0, { pr: [[12, 'router', 30, 0, 0, 0]], cd: 240 }),
-		SF: m('Packet Storm', 'cast', 9, 14, 13, [], 0, 'N', 0, 0, { pr: [[9, 'spark', 24, 40, 70, 0], [14, 'spark', 24, 34, 70, 4], [19, 'spark', 24, 46, 70, -4]], cd: 170 }),
-		SV: m('Have You Tried Turning It Off', 'groundpound', 13, 5, 20, [-60, 64, 0, 60], 10, 'D', 6, 0, { z: 44, fx: 'shock', wv: 70, cd: 280 }),
-		SA: m('Drone Strike', 'cast', 7, 3, 12, [], 0, 'N', 0, 0, { air: 1, pr: [[7, 'bomb', 20, 10, 40, -10], [9, 'bomb', 4, 10, 14, -10]], cd: 190 }),
-		SU: m('Server Farm', 'cast', 16, 70, 24, [-20, 30, 0, 60], 6, 'K', 40, 30, { rh: 20, i: [0, 108], pr: [[18, 'router', 40, 0, 0, 0], [22, 'router', -50, 0, 0, 0], [30, 'bolt', 60, 140, 0, -90], [38, 'bolt', -50, 140, 0, -90], [46, 'bolt', 110, 140, 0, -90], [54, 'bolt', -100, 140, 0, -90], [62, 'bolt', 160, 140, 0, -90], [70, 'bolt', 20, 140, 0, -90], [78, 'bolt', 80, 140, 0, -90]] }),
-		DA: m('Zap', 'elbow', 5, 4, 13, [0, 42, 18, 52], 7, 'H', 22, 0, { fx: 'shock' }),
-		WK: m('Safe Mode', 'spin', 6, 8, 15, [-40, 44, 0, 52], 6, 'K', 52, 28, { i: [0, 14], fx: 'shock', z: 22 }) } },
-
-	{ id: 'octavia', name: 'Octavia', job: 'Legal', type: 'tech', hp: 180, walk: 20, run: 37, jump: 56, trait: 'Objection: parries hit back by themselves, hard.',
-		how: 'Pokes from very far with the umbrella. Block at the last moment to win arguments.', cost: 60, prop: 'umbrella', w: 1, riposte: 1, moves: {
-		L1: m('Point One', 'poke', 5, 3, 8, [2, 64, 28, 52], 6, 'L', 14, 0, {}),
-		L2: m('Point Two', 'pokel', 5, 3, 9, [2, 68, 8, 36], 6, 'L', 14, 0, {}),
-		L3: m('Point Three', 'poke', 6, 3, 11, [2, 72, 30, 56], 9, 'H', 20, 0, { v: [[3, 24]] }),
-		L4: m('Therefore', 'lunge', 9, 5, 18, [10, 88, 24, 52], 13, 'K', 70, 30, { v: [[6, 48]], hs: 4 }),
-		E1: m('Overruled', 'polevault', 8, 5, 18, [4, 58, 10, 88], 9, 'U', 6, 72, {}),
-		E2: m('Sub Clause', 'poles', 8, 5, 17, [0, 72, 0, 22], 9, 'K', 20, 34, { z: 22 }),
-		E3: m('Case Closed', 'overhead', 11, 4, 20, [4, 66, 4, 78], 15, 'S', 14, -60, { hs: 6 }),
-		H1: m('Cross Examine', 'poleswing', 11, 5, 14, [0, 68, 22, 64], 12, 'H', 28, 0, { z: 20, hs: 3 }),
-		H2: m('Sentence', 'poleswing', 13, 5, 19, [0, 74, 18, 66], 16, 'W', 84, 32, { z: 22, hs: 5, v: [[8, 24]] }),
-		BK: m('Rebuttal', 'poke', 6, 4, 13, [8, 66, 26, 52], 9, 'K', 58, 26, {}),
-		RL: m('Precedent', 'lunge', 6, 9, 14, [8, 76, 22, 50], 11, 'K', 52, 30, { v: [[1, 56], [14, 16]] }),
-		RH: m('Vault', 'polevault', 8, 12, 14, [0, 50, 0, 60], 12, 'U', 24, 58, { v: [[3, 46, 44]] }),
-		AL: m('Appeal', 'airpoke', 5, 7, 7, [4, 60, -4, 40], 6, 'L', 14, 20, { air: 1 }),
-		AM: m('Second Appeal', 'poleswing', 5, 6, 8, [0, 60, 6, 56], 6, 'L', 14, 24, { air: 1 }),
-		AH: m('Gavel', 'axe', 8, 8, 11, [0, 56, -20, 50], 12, 'S', 16, -72, { air: 1, hs: 5 }),
-		PM: m('Fine Print', 'knee', 5, 3, 9, [0, 34, 10, 50], 5, 'N', 0, 0, {}),
-		TF: m('Dismissed', 'throwf', 10, 2, 14, [], 13, 'K', 94, 42, {}),
-		TB: m('Settled Out of Court', 'throwb', 11, 2, 14, [], 14, 'K', 92, 46, {}),
-		TS: m('Binding Agreement', 'slam', 16, 3, 18, [], 20, 'S', 8, -70, { wv: 44 }),
-		SN: m('Objection!', 'brace', 3, 26, 14, [], 0, 'N', 0, 0, { ctr: [3, 28], cd: 150 }),
-		SF: m('Cease & Desist', 'lunge', 8, 14, 16, [6, 96, 20, 56], 7, 'L', 22, 0, { v: [[6, 60], [22, 10]], rh: 5, fin: ['K', 10, 80, 34], cd: 180 }),
-		SV: m('Loophole', 'polevault', 5, 14, 16, [-10, 54, 0, 86], 10, 'U', 8, 74, { v: [[3, 10, 64]], i: [0, 10], cd: 190, air: 2 }),
-		SA: m('Golden Parasol', 'float', 5, 46, 8, [-20, 26, -14, 16], 5, 'L', 10, 10, { v: [[3, 26, -10]], rh: 9, air: 1, float: 1, cd: 160 }),
-		SU: m('Class Action', 'barrage', 14, 72, 24, [4, 130, 0, 80], 6, 'L', 4, 6, { rh: 5, z: 36, i: [0, 96], fin: ['W', 32, 110, 50], pr: [[24, 'paper', 24, 60, 70, 10], [44, 'paper', 24, 40, 70, 0], [64, 'paper', 24, 70, 70, 20]] }),
-		DA: m('Side Bar', 'pokel', 5, 4, 13, [6, 62, 6, 34], 8, 'H', 22, 0, { v: [[1, 30]] }),
-		WK: m('Contempt', 'poleswing', 6, 8, 15, [-50, 60, 0, 54], 7, 'K', 50, 30, { i: [0, 14], z: 24 }) } },
-
-	{ id: 'gus', name: 'Gus', job: 'Facilities', type: 'power', hp: 215, walk: 18, run: 33, jump: 50, trait: 'Wet floor: his mop soaks people. Wet people slip, fly further and conduct.',
-		how: 'Huge sweeping arcs. Stand in the middle of the crowd and clean.', cost: 90, prop: 'mop', w: 2, moves: {
-		L1: m('Dust', 'poleswing', 7, 4, 10, [0, 66, 16, 54], 6, 'L', 16, 0, { z: 20, fx: 'wet' }),
-		L2: m('Wipe', 'poles', 7, 4, 11, [0, 68, 0, 36], 7, 'L', 18, 0, { z: 22, fx: 'wet' }),
-		L3: m('Rinse', 'polespin', 9, 8, 17, [-60, 68, 10, 58], 12, 'K', 54, 36, { z: 28, fx: 'wet', hs: 3 }),
-		E1: m('Bucket Lift', 'polevault', 9, 5, 19, [2, 56, 6, 82], 10, 'U', 8, 70, { fx: 'wet' }),
-		E2: m('Clean Sweep', 'poles', 10, 6, 18, [-20, 78, 0, 24], 11, 'K', 40, 36, { z: 30, fx: 'wet' }),
-		H1: m('Mop Up', 'overhead', 14, 4, 17, [4, 70, 0, 78], 17, 'S', 14, -56, { hs: 5, wv: 30 }),
-		H2: m('Garbage Day', 'poleswing', 15, 6, 21, [-10, 78, 14, 66], 21, 'W', 90, 38, { z: 26, hs: 7 }),
-		BK: m('Handle', 'poke', 6, 4, 14, [6, 62, 24, 50], 9, 'K', 52, 26, {}),
-		RL: m('Zamboni', 'lunge', 7, 18, 15, [6, 66, 0, 34], 9, 'K', 44, 36, { v: [[1, 44], [25, 14]], fx: 'wet', z: 18 }),
-		RH: m('Hammer Toss', 'polespin', 9, 22, 18, [-56, 66, 6, 60], 9, 'K', 58, 40, { v: [[2, 32], [30, 8]], rh: 11, z: 28 }),
-		AL: m('High Shelf', 'poleswing', 6, 8, 8, [-10, 60, -10, 50], 8, 'L', 16, 18, { air: 1, z: 18 }),
-		AH: m('Plunger', 'dive', 7, 30, 12, [-8, 34, -16, 34], 15, 'S', 10, -70, { air: 1, land: 1, v: [[6, 14, -80]], wv: 36 }),
-		PM: m('Squeegee', 'knee', 6, 3, 10, [0, 34, 10, 50], 7, 'N', 0, 0, { fx: 'wet' }),
-		TF: m('Take Out the Trash', 'throwf', 11, 2, 15, [], 18, 'K', 104, 46, {}),
-		TB: m('Over the Shoulder', 'throwb', 12, 2, 15, [], 18, 'K', 98, 50, {}),
-		TS: m('Compactor', 'slam', 18, 3, 19, [], 27, 'S', 6, -80, { wv: 54 }),
-		SN: m('Spill', 'throwitem', 11, 2, 15, [], 0, 'N', 0, 0, { pr: [[11, 'bucket', 24, 40, 40, 26]], cd: 210 }),
-		SF: m('Floor Polish', 'polespin', 10, 34, 16, [-64, 70, 4, 62], 7, 'L', 26, 16, { v: [[8, 34], [44, 6]], rh: 7, z: 30, ar: [6, 44], fin: ['K', 12, 80, 44], cd: 220 }),
-		SV: m('Pressure Washer', 'cast', 10, 30, 16, [16, 150, 22, 52], 3, 'L', 40, 0, { rh: 5, z: 16, fx: 'wet', beam: 'water', cd: 240 }),
-		SA: m('Ceiling Tile', 'overhead', 8, 26, 14, [0, 62, -20, 60], 17, 'S', 10, -70, { air: 1, land: 1, wv: 46, v: [[7, 16, -70]], cd: 180 }),
-		SU: m('Deep Clean', 'polespin', 16, 80, 26, [-110, 116, 0, 76], 7, 'L', 10, 26, { rh: 8, z: 66, i: [0, 116], v: [[16, 20]], fx: 'wet', fin: ['W', 32, 110, 60] }),
-		DA: m('Slip Hazard', 'poles', 6, 5, 15, [0, 66, 0, 22], 9, 'K', 28, 30, { z: 20, fx: 'wet' }),
-		WK: m('Still On Shift', 'polespin', 7, 8, 16, [-56, 60, 0, 50], 9, 'K', 54, 30, { i: [0, 15], z: 26 }) } },
-
-	{ id: 'juno', name: 'Juno', job: 'Mailroom', type: 'fast', hp: 165, walk: 23, run: 54, jump: 58, trait: 'Skates: keeps rolling, and hits harder the faster they go.',
-		how: 'Never stand still. Build speed, crash through the crowd, turn around, repeat.', cost: 90, skate: 1, w: 0, moves: {
-		L1: m('Stamp', 'jab', 4, 3, 7, [4, 38, 28, 54], 4, 'L', 12, 0, { v: [[1, 26]] }),
-		L2: m('Seal', 'elbow', 4, 3, 8, [4, 38, 26, 54], 5, 'L', 12, 0, { v: [[1, 30]] }),
-		L3: m('Sort', 'spinkick', 6, 5, 9, [-20, 44, 20, 58], 6, 'L', 14, 0, { v: [[1, 30]], z: 18 }),
-		L4: m('Express', 'shoulder', 6, 8, 14, [0, 42, 12, 54], 11, 'K', 60, 34, { v: [[2, 62]], hs: 3 }),
-		E1: m('Airmail', 'flipkick', 6, 6, 16, [0, 38, 10, 82], 8, 'U', 14, 74, { v: [[3, 22, 34]] }),
-		E2: m('Low Rate', 'slide', 5, 10, 13, [0, 42, 0, 24], 8, 'K', 24, 36, { v: [[1, 58]], z: 16 }),
-		E3: m('Signed For', 'haymaker', 9, 5, 17, [2, 50, 16, 62], 14, 'W', 84, 34, { v: [[4, 54]], hs: 5 }),
-		H1: m('Parcel', 'swing', 10, 4, 13, [2, 48, 20, 62], 12, 'H', 28, 0, { v: [[3, 40]], hs: 3 }),
-		H2: m('Fragile', 'overhead', 11, 4, 17, [2, 50, 6, 74], 15, 'S', 20, -60, { v: [[4, 44]], hs: 5 }),
-		BK: m('Return Address', 'backkick', 5, 4, 12, [2, 46, 16, 50], 9, 'K', 54, 30, { v: [[3, 30]] }),
-		RL: m('First Class', 'dashpunch', 3, 14, 10, [0, 42, 18, 54], 9, 'K', 46, 34, { v: [[1, 72], [16, 40]] }),
-		RH: m('Overnight', 'ball', 5, 22, 13, [-14, 34, 0, 48], 11, 'U', 26, 60, { v: [[1, 80], [26, 34]], z: 18 }),
-		AL: m('Par Avion', 'airkick', 4, 9, 5, [0, 42, 2, 46], 6, 'L', 18, 22, { air: 1 }),
-		AM: m('Second Post', 'spinkick', 4, 8, 7, [-20, 42, 6, 54], 6, 'L', 18, 26, { air: 1, z: 18 }),
-		AH: m('Dead Drop', 'axe', 6, 8, 9, [0, 42, -18, 44], 11, 'S', 20, -70, { air: 1, hs: 3 }),
-		PM: m('Rubber Stamp', 'headbutt', 4, 3, 7, [0, 34, 10, 50], 4, 'N', 0, 0, {}),
-		TF: m('Send', 'throwf', 8, 2, 12, [], 12, 'K', 110, 36, {}),
-		TB: m('Reply All', 'throwb', 14, 3, 12, [], 13, 'K', 100, 44, { wv: 50 }),
-		TS: m('Drop Box', 'slam', 15, 3, 15, [], 18, 'S', 14, -70, { wv: 42 }),
-		SN: m('Parcel Bomb', 'throwitem', 8, 2, 11, [], 0, 'N', 0, 0, { pr: [[8, 'parcel', 22, 44, 50, 26]], cd: 170 }),
-		SF: m('Rush Delivery', 'shoulder', 5, 26, 12, [-4, 42, 4, 58], 8, 'K', 40, 42, { v: [[1, 96], [30, 50]], rh: 12, z: 18, ar: [2, 28], cd: 190 }),
-		SV: m('Kickflip', 'flipkick', 4, 14, 14, [-16, 40, 0, 80], 8, 'U', 14, 74, { v: [[2, 34, 58]], i: [0, 9], rh: 7, cd: 170, air: 2 }),
-		SA: m('Drop Shipping', 'cast', 5, 4, 10, [], 0, 'N', 0, 0, { air: 1, pr: [[5, 'parcel', 6, 10, 20, -30], [8, 'parcel', -6, 10, -10, -30]], cd: 180 }),
-		SU: m('Bulk Mail', 'whirl', 10, 84, 20, [-40, 48, 0, 78], 7, 'K', 40, 50, { rh: 8, z: 40, i: [0, 110], v: [[10, 100]], bounceoff: 1, fin: ['W', 28, 110, 50], pr: [[24, 'parcel', 0, 60, -20, 30], [44, 'parcel', 0, 60, 20, 30], [64, 'parcel', 0, 60, -20, 30]] }),
-		DA: m('Drift', 'slide', 4, 6, 10, [0, 40, 0, 30], 7, 'H', 20, 0, { v: [[1, 56]] }),
-		WK: m('Resend', 'spin', 5, 8, 13, [-36, 40, 0, 50], 6, 'K', 48, 30, { i: [0, 13], z: 22 }) } },
-];
-
-// Moves anybody can learn in the locker. An equipped one replaces the standing special.
+// Moves anybody can learn in the locker. An equipped one replaces twice down.
 export const ALTS = [
 	null,
-	{ id: 'stapler', name: 'Staple Gun', cost: 40, desc: 'Three quick staples across the room.', mv: m('Staple Gun', 'cast', 6, 12, 10, [], 0, 'N', 0, 0, { pr: [[6, 'staple', 22, 42, 100, 0], [11, 'staple', 22, 42, 100, 0], [16, 'staple', 22, 42, 100, 0]], cd: 130 }) },
-	{ id: 'coffee', name: 'Hot Coffee', cost: 40, desc: 'A burning splash right in front of you.', mv: m('Hot Coffee', 'throwitem', 8, 6, 13, [4, 70, 0, 60], 8, 'H', 26, 0, { z: 24, fx: 'burn', cd: 150 }) },
-	{ id: 'pep', name: 'Pep Talk', cost: 50, desc: 'Heals you and nearby friends a little, and shoves enemies back.', mv: m('Pep Talk', 'shout', 12, 6, 18, [-60, 64, 0, 70], 4, 'K', 50, 26, { z: 40, heal: 14, healall: 1, cd: 420 }) },
-	{ id: 'nap', name: 'Power Nap', cost: 50, desc: 'Lie down for a second. Get up furious and hard to stop.', mv: m('Power Nap', 'nap', 34, 4, 12, [-50, 54, 0, 60], 12, 'K', 60, 40, { i: [8, 38], z: 34, buff: 360, heal: 6, cd: 480 }) },
+	{ id: 'stapler', name: 'Staple Gun', cost: 40, desc: 'Staples across the room: one, three, or a whole box.', mv: [
+		m('Staple Gun', 'cast', 5, 3, 9, [], 0, 'N', 0, 0, { pr: [[5, 'staple', 22, 42, 100, 0]], hang: 14 }),
+		m('Staple Gun: Triplicate', 'cast', 6, 12, 10, [], 0, 'N', 0, 0, { pr: [[6, 'staple', 22, 42, 100, 0], [11, 'staple', 22, 42, 100, 0], [16, 'staple', 22, 42, 100, 0]], hang: 24 }),
+		m('Staple Gun: Whole Box', 'cast', 8, 32, 14, [], 0, 'N', 0, 0, { pr: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => [8 + k * 3, 'staple', 22, 34 + (k % 3) * 8, 104, (k % 3) * 9 - 9]), hang: 40 })] },
+	{ id: 'coffee', name: 'Hot Coffee', cost: 40, desc: 'A burning splash in front of you. The big one is a pot, all around.', mv: [
+		m('Hot Coffee', 'throwitem', 6, 5, 12, [4, 60, 0, 60], 8, 'H', 14, 0, { z: 20, fx: 'burn', hang: 14 }),
+		m('Hot Coffee: To Go', 'throwitem', 9, 2, 14, [], 0, 'N', 0, 0, { pr: [[9, 'coffee', 24, 40, 50, 24]], hang: 20 }),
+		m('Hot Coffee: The Pot', 'spin', 10, 14, 16, [-76, 80, 0, 70], 8, 'U', 14, 50, { rh: 7, z: 40, fx: 'burn', ar: [0, 24], hang: 30 })] },
+	{ id: 'pep', name: 'Pep Talk', cost: 50, desc: 'Shoves people back. Medium heals you, heavy heals everybody near.', mv: [
+		m('Pep Talk', 'shout', 7, 5, 13, [-50, 58, 0, 70], 4, 'K', 40, 26, { z: 34, hang: 14 }),
+		m('Pep Talk: One on One', 'shout', 14, 6, 26, [-50, 58, 0, 70], 4, 'K', 50, 26, { z: 34, heal: 4, hang: 20 }),
+		m('Pep Talk: All Hands', 'shout', 14, 6, 22, [-90, 94, 0, 80], 12, 'K', 64, 34, { z: 60, heal: 22, healall: 1, i: [0, 20], hang: 30 })] },
+	{ id: 'nap', name: 'Power Nap', cost: 50, desc: 'Lie down, get up angry. Longer naps, more anger.', mv: [
+		m('Power Nap', 'nap', 16, 4, 12, [-46, 50, 0, 60], 9, 'K', 40, 34, { i: [6, 20], z: 28, hang: 10 }),
+		m('Power Nap: Deep Sleep', 'nap', 34, 4, 12, [-54, 58, 0, 60], 14, 'K', 60, 40, { i: [8, 38], z: 34, buff: 200, hang: 10 }),
+		m('Power Nap: Sabbatical', 'nap', 30, 5, 12, [-90, 94, 0, 70], 22, 'W', 90, 40, { i: [0, 38], z: 50, buff: 480, heal: 12, hang: 10 })] },
 ];
 
 // What two supers become when set off together. Which one depends on the two fighters' types.
@@ -263,22 +51,26 @@ export const duoOf = (a, b) => DUOKEYS.indexOf([FIGHTERS[a].type, FIGHTERS[b].ty
 
 // Every move in one list, so the state can hold a number.
 export const MOVES = [null];
+const RANK = { W: 1, M: 2, H: 3, B: 2, R: 2, D: 2, A: 0, S: 5 };
 export const reg = (mv) => {
 	if (!mv) return 0;
 	[mv.i0, mv.i1] = mv.i || [1, 0]; [mv.a0, mv.a1] = mv.ar || [1, 0]; [mv.c0, mv.c1] = mv.ctr || [1, 0];
-	mv.len = mv.su + mv.ac + mv.rc; mv.z = mv.z || 14; mv.box = mv.b && mv.b.length ? mv.b : null; mv.pr = mv.pr || null; mv.v = mv.v || null; mv.fx = mv.fx || ''; mv.slot = mv.slot || ''; mv.id = MOVES.length;
-	MOVES.push(mv); return mv.id;
+	mv.len = mv.su + mv.ac + mv.rc; mv.z = mv.z || 14; mv.box = mv.b && mv.b.length ? mv.b : null; mv.pr = mv.pr || null; mv.v = mv.v || null; mv.fx = mv.fx || ''; mv.slot = mv.slot || ''; mv.rank = mv.rank || 0; mv.grp = mv.grp || 0; mv.str = mv.str || 0; mv.id = MOVES.length;
+	mv.kind = mv.pr ? mv.pr[0][1] : ''; MOVES.push(mv); return mv.id;
 };
 // Strength in percent, story and versus, from node test/balance.mjs fit. Dealt damage times this, taken damage times 200 minus this.
-const ST_ = [103, 111, 113, 90, 91, 107, 102, 110], VS_ = [69, 119, 124, 93, 74, 123, 97, 97];
-FIGHTERS.forEach((f, who) => { f.st = ST_[who]; f.vs = VS_[who];
-	f.mv = {}; f.moves.GR = m('Grab', 'grab', 4, 5, 13, [0, 34 + (f.grabr || 0), 0, 60], 0, 'G', 0, 0, { z: 15, v: [[2, 20]] });
-	for (const s of SLOTS) { const mv = f.moves[s]; if (mv) { mv.slot = s; mv.who = who; } f.mv[s] = reg(mv); }
+const ST_ = [106, 116, 119, 108, 100, 109, 118, 109], VS_ = [94, 111, 101, 79, 102, 105, 103, 105];
+FIGHTERS.forEach((f, who) => { f.st = ST_[who]; f.vs = VS_[who]; f.grav ||= 78; f.airsp ||= 2; f.lift ??= 16; f.dash = { v: 44, z: 26, len: 19, iv: 15, an: 'ball', ...f.dash };
+	f.mv = {}; f.moves.GR ||= m('Grab', 'grab', 4, 5, 13, [0, 34 + (f.grabr || 0), 0, 60], 0, 'G', 0, 0, { z: 15, v: [[2, 20]] });
+	// rank: weak 1, medium 2, heavy 3, special 4, super 5. A hit can be followed by anything of a higher rank.
+	for (const s of SLOTS) { const mv = f.moves[s]; if (mv) { mv.slot = s; mv.who = who; mv.rank = s[0] === 'A' ? { W: 1, M: 2, H: 3, T: 3 }[s[1]] : 'WMHBRDS'.includes(s[0]) && s !== 'WK' && s !== 'WE' ? RANK[s[0]] : s === 'WE' ? 3 : 0; if (s[0] === 'X' || s[0] === 'C') mv.rank = 4; if (mv.as) mv.rank = mv.as; if (s[0] === 'A') mv.air = 1; if (s === 'AT') mv.toair = 1; if (s[0] === 'T') mv.thr = s[1]; } f.mv[s] = reg(mv); }
+	f.weaks = [1, 2, 3, 4].filter((n) => f.mv['W' + n]).length; f.airweaks = [1, 2, 3, 4].filter((n) => f.mv['AW' + n]).length;
+	for (const g of GROUPS) { const l = f.moves[g]; if (!l) { f.mv[g] = g[0] === 'a' && f.moves[g[1]] && (f.moves[g[1]][0].both) ? f.mv[g[1]] : null; continue; } f.mv[g] = l.map((mv, k) => { mv.slot = g + (k + 1); mv.grp = 'FBD'.indexOf(g[g.length - 1]) + 1; mv.str = k + 1; mv.who = who; mv.rank = 4; if (g[0] === 'a') mv.air = 1; return reg(mv); }); }
 });
-ALTS.forEach((a) => { if (a) { a.mv.slot = 'SN'; a.mid = reg(a.mv); } });
+ALTS.forEach((a) => { if (a) a.ids = a.mv.map((mv, k) => { mv.slot = 'D' + (k + 1); mv.grp = 3; mv.str = k + 1; mv.rank = 4; return reg(mv); }); });
+export const allMoves = (ch) => { const f = FIGHTERS[ch]; return [...SLOTS.map((s) => f.moves[s]), ...GROUPS.flatMap((g) => f.moves[g] || [])].filter(Boolean); };
 export const MISC = {
 	swing: reg(m('Swing It', 'swing', 7, 4, 13, [0, 54, 8, 70], 14, 'K', 56, 34, { z: 18, hs: 4, item: 1 })),
 	toss: reg(m('Throw It', 'throwf', 6, 2, 12, [], 0, 'N', 0, 0, { item: 2 })),
 	shoot: reg(m('Staple It', 'cast', 4, 3, 9, [], 0, 'N', 0, 0, { item: 3 })),
-	riposte: reg(m('Sustained', 'lunge', 2, 6, 14, [0, 84, 10, 66], 22, 'W', 90, 34, { z: 24, i: [0, 14], hs: 7, v: [[1, 50]] })),
 };

@@ -24,11 +24,17 @@ export function coverProp(s, cx, cy, ang) {
 	return best;
 }
 
-// Only walls stop a shot. People shoot over furniture.
+// Can they see each other? Walls and tall things are in the way; people see and shoot over the rest, and see through glass.
 export function los(s, x1, y1, x2, y2) {
-	const dx = x2 - x1, dy = y2 - y1, n = (Math.max(Math.abs(dx), Math.abs(dy)) >> 8) + 1, w = s.w, wall = s._wall;
-	for (let k = 1; k < n; k++) if (wall[((y1 + Math.trunc((dy * k) / n)) >> 10) * w + ((x1 + Math.trunc((dx * k) / n)) >> 10)]) return false;
+	const dx = x2 - x1, dy = y2 - y1, n = (Math.max(Math.abs(dx), Math.abs(dy)) >> 8) + 1, w = s.w, see = s._see;
+	for (let k = 1; k < n; k++) if (see[((y1 + Math.trunc((dy * k) / n)) >> 10) * w + ((x1 + Math.trunc((dx * k) / n)) >> 10)] === 1) return false;
 	return true;
+}
+// The first unbroken pane of glass on the way (index into props), or -1. It takes the shot.
+export function pane(s, x1, y1, x2, y2) {
+	const dx = x2 - x1, dy = y2 - y1, n = (Math.max(Math.abs(dx), Math.abs(dy)) >> 8) + 1;
+	for (let k = 1; k < n; k++) { const c = ((y1 + Math.trunc((dy * k) / n)) >> 10) * s.w + ((x1 + Math.trunc((dx * k) / n)) >> 10); if (s._see[c] === 2) return s._pid[c] - 1; }
+	return -1;
 }
 
 const VAL = [0, 9, 17];

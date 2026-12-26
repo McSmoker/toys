@@ -27,6 +27,7 @@ export function happen(V, s, sound, word) {
 				break;
 			}
 			case 'break': {
+				if (e.k === 'glass') { fx.burst(26, x, 0.8, z, 2.4, SPLINTER.glass, { up: 3.2, s: 0.1 }); fx.flash(x, 0.8, z, 1, COL.white, 0.08); if (V.inView(x, z)) fx.kick(0.25); sound('glass', x, z); break; }
 				const big = PROPS[e.k].cov === 2;
 				fx.burst(big ? 20 : 11, x, 0.5, z, 2.6, SPLINTER[e.k] || [COL.wood], { up: 3.4, s: 0.15 }); fx.papers(big ? 10 : 3, x, 0.8, z); fx.dust(big ? 8 : 4, x, z, 1.4);
 				if (V.inView(x, z)) fx.kick(big ? 0.3 : 0.15);
@@ -46,7 +47,10 @@ export function happen(V, s, sound, word) {
 			}
 			case 'pinned': word('PINNED', x, z, 'pin', e.id); sound('pinned', x, z); fx.ring(x, z, 1.8, HOT, 0.4); break;
 			case 'flee': word('RUN!', x, z, 'run', e.id); fx.dust(6, x, z, 1.4); fx.papers(6, x, 0.6, z); sound('flee', x, z); break;
-			case 'ready': sound('clack', x, z); fx.ring(x, z, 0.8, COL.white, 0.25); break;
+			case 'ready': V.pops.set(e.id, V.time); sound(e.k === 'urn' ? 'gurgle' : 'thunk', x, z); fx.ring(x, z, 1.5, COL.white, 0.35); fx.dust(6, x, z, 1.3); word({ ambush: 'HIDDEN', urn: 'COFFEE!' }[e.k] || 'READY', x, z, 'set', e.id); if (e.k === 'urn') V.shook.set('b' + ((e.y >> 10) * s.w + (e.x >> 10)), 1); break;
+			case 'setting': sound(e.k === 'urn' ? 'tape' : 'wind', x, z); break;
+			case 'sprung': word('AMBUSH!', x, z, 'flank', e.id); sound('sprung', x, z); fx.ring(x, z, 2.6, teamRGB[s.players[e.o].t], 0.4); fx.papers(8, x, 0.8, z, 2.6); if (V.inView(x, z)) { fx.kick(0.4); V.stop = 0.05; } break;
+			case 'spilled': fx.burst(18, x, 0.5, z, 3, [COL.coffee, COL.coffee, COL.steel], { up: 3.5, s: 0.12 }); fx.ring(x, z, 1.8, COL.coffee, 0.45); sound('crash', x, z); break;
 			case 'wind': sound('wind', x, z); break;
 			case 'hammer': sound('tape', x, z); break;
 			case 'built': fx.dust(5, x, z, 1); sound('thud', x, z); V.shook.set('b' + ((e.y >> 10) * s.w + (e.x >> 10)), 1); break;

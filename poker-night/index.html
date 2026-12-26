@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>Casino Night</title>
+	<link rel="stylesheet" href="css/table.css">
+	<link rel="stylesheet" href="css/fps.css">
+	<link rel="stylesheet" href="css/phone.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
+	<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+	<!-- three.js, for the first-person world (js/fps-world.js). -->
+	<script type="importmap">
+		{ "imports": {
+			"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+			"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+		} }
+	</script>
+	<script type="module" src="js/app.js"></script>
+</head>
+<body>
+	<main id="lobby" class="lobby">
+		<h1><img class="px neon" src="img/neon-sign.png" alt="Casino Night" width="480" height="153"></h1>
+		<p class="sub">A small town, one casino, and all your friends' money.</p>
+
+		<div class="station">
+			<canvas id="lobby-town" class="lobby-town" aria-hidden="true"></canvas>
+			<div class="coach far left" aria-hidden="true"></div>
+			<fieldset class="coach">
+				<legend>Pick your look</legend>
+				<div class="looks" id="looks"></div>
+			</fieldset>
+			<div class="coach far right" aria-hidden="true"></div>
+			<div class="track" aria-hidden="true"></div>
+		</div>
+
+		<div class="ticket">
+			<section class="stub">
+				<h2>Passenger</h2>
+				<label class="field">
+					<span>Your name</span>
+					<input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam">
+				</label>
+				<p class="hint">Play money, no sign-up. You can change your look on the train.</p>
+			</section>
+			<section class="stub" id="join-box">
+				<h2>Board a friend's train</h2>
+				<label class="field">
+					<span>Room code</span>
+					<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+				</label>
+				<button id="join">Board</button>
+			</section>
+			<section class="stub" id="host-box">
+				<h2>Run your own train</h2>
+				<p class="hint">The town runs in your tab, so keep it open: closing it ends the game. Pull the cord when everyone's aboard.</p>
+				<button id="host">Start a train</button>
+			</section>
+		</div>
+		<p id="lobby-msg" class="msg" role="status"></p>
+		<p id="needs-computer" class="needs-computer" hidden>Casino Night is a first-person game: it needs a computer with a mouse and WebGL.</p>
+	</main>
+
+	<main id="game" class="game" hidden>
+		<header class="topbar">
+			<img class="px top-sign" src="img/neon-sign.png" alt="Casino Night" width="80" height="26">
+			<div class="room">Room <b id="room-code"></b></div>
+			<button id="leave-table" class="small" hidden>← Leave table</button>
+			<span id="where" class="where">On the floor</span>
+			<span class="me">
+				<span id="my-cash" title="Your cash"></span>
+				<span id="my-dirty" class="dirty-pill" title="Dirty money from crime: bet it at a table, a won pot washes it" hidden></span>
+				<span id="my-bank" class="bank-pill" title="Money in the bank: safe, and it counts in the standings" hidden></span>
+				<button id="my-debt" class="debt-pill" title="What you owe: click for the Bank" hidden></button>
+				<button id="mute-btn" class="small icon" aria-pressed="false" title="Sound on: click to mute">🔊</button>
+				<button id="panel-btn" class="small" aria-expanded="true" aria-controls="side">Hide panel</button>
+			</span>
+		</header>
+		<div class="banner" id="banner" hidden></div>
+
+		<div class="play">
+		<div class="main-col">
+		<section id="table-view" hidden>
+			<p class="info" id="info"></p>
+			<div class="table-wrap" id="poker-table" hidden>
+				<div class="table">
+					<div class="felt"></div>
+					<div class="center">
+						<div class="board" id="p-board"></div>
+						<div class="pot-chips" id="p-chips"></div>
+						<div class="pot" id="p-pot"></div>
+						<div class="result" id="p-result"></div>
+					</div>
+					<div class="dealer-spot" id="p-deal"></div>
+					<div id="p-seats"></div>
+				</div>
+			</div>
+
+			<div class="dice-wrap" id="dice-table" hidden>
+				<div class="dice-felt">
+					<div class="dice-board">
+						<img class="px" src="img/dice-table.png" alt="" width="319" height="127">
+						<div class="dice-shooter" id="d-shooter"></div>
+						<div class="dice-pot" id="d-pot" hidden>
+							<div class="pot-side for"><div id="d-chips-for"></div><small id="d-for"></small></div>
+							<div class="pot-side against"><div id="d-chips-against"></div><small id="d-against"></small></div>
+						</div>
+					</div>
+					<p class="dice-who" id="d-who"></p>
+					<p class="dice-now" id="d-now"></p>
+					<div class="dice-pair" id="d-dice" aria-hidden="true"></div>
+					<div class="dice-outcomes" id="d-outcomes"></div>
+					<div class="sevenout" id="d-banner" hidden></div>
+					<div class="dealer-spot" id="d-deal"></div>
+					<p class="dice-rule">Roll your point again before a 7 to win. A 7 first loses the bet and the dice.</p>
+				</div>
+				<div class="dice-side">
+					<section class="dice-bets">
+						<h2>On the table</h2>
+						<ul id="d-bets"></ul>
+					</section>
+					<ul class="dice-seats" id="d-seats"></ul>
+				</div>
+			</div>
+
+			<section class="actions" id="actions"></section>
+			<p class="rail-line" id="rail-line"></p>
+		</section>
+		</div>
+
+		<aside id="side" class="side" aria-label="Side panel">
+			<section class="panel-box standings" aria-labelledby="standings-h">
+				<h2 id="standings-h" hidden>Who's here</h2>
+				<div id="challenge-box"></div>
+				<ol class="people" id="standings"></ol>
+				<p class="records" id="records"></p>
+			</section>
+			<section class="panel-box host" id="host-box-panel" aria-labelledby="host-h" hidden>
+				<h2 id="host-h">Host only</h2>
+				<label class="field"><span>Add a bot to</span><select id="bot-table"></select></label>
+				<div class="row"><button id="add-bot" class="small">Add a bot</button><button id="remove-bots" class="small">Remove bots</button></div>
+				<label class="field"><span>Debt cut per debt</span><select id="cut"></select></label>
+				<label class="field"><span>Bots' goons go after</span><select id="bot-crime"></select></label>
+				<label class="field"><span>The four townies at night</span><select id="townies"></select></label>
+				<button id="copy-link" class="small">Copy invite link</button>
+				<button id="skip-hour" class="small">Skip an hour</button>
+				<button id="end-night" class="small danger">End the game</button>
+				<p class="hint" id="end-note">Every table plays one more hand, then everyone sees the final standings. Skip an hour moves the town clock on.</p>
+			</section>
+		</aside>
+		</div>
+	</main>
+
+
+	<div id="overlay" class="overlay" hidden>
+		<div class="panel">
+			<p id="overlay-text"></p>
+			<a class="button primary" href="./">Back to the lobby</a>
+		</div>
+	</div>
+	<div id="final" class="overlay" hidden>
+		<div class="panel final" id="final-panel">
+			<div id="final-paper" hidden></div>
+			<h2 id="final-h">The night is over</h2>
+			<ol id="final-standings" class="final-standings"></ol>
+			<ul id="final-records" class="final-records"></ul>
+			<div id="final-actions"></div>
+		</div>
+	</div>
+	<div id="coin" class="coin-flip" hidden aria-live="polite"></div>
+	<dialog id="heist" class="heist" aria-label="Your job" aria-live="polite"></dialog>
+	<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

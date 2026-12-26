@@ -1,0 +1,55 @@
+import { m } from '../make.js';
+// Slow, walks through small hits, carries people about and hits the others with them.
+export default { id: 'dolores', name: 'Dolores', job: 'Payroll', type: 'power', hp: 260, walk: 15, run: 27, jump: 47, w: 3, hh: 66, free: 1, grav: 92, ease: 24, wz: 10, lift: 10, jcup: 4, airsp: 1, tank: 1, carry: 1, clubs: 1, grabr: 14, dash: { v: 34, z: 20, len: 18, iv: 6, an: 'shoulder', fwd: 1 },
+	rule: 'Walks through small hits, carries people around and uses them as a club.',
+	how: 'Slow and enormous. Get a hand on somebody, then hit everybody else with them.',
+	ai: { far: ['FK', 'FJ'], mid: ['BK', 'BJ hold K K', 'FJ'], crowd: ['BL', 'DK', 'BJ hold K K K', 'DJ'], up: ['DJ', 'K'] },
+	combos: [
+		{ n: 'Human Resources', seq: 'BJ hold K K K I' },
+		{ n: 'Performance Review', seq: 'J J K BJ hold K J K <I' },
+		{ n: 'Year-End Close', seq: 'K BJ hold K K jump DJ' },
+		{ n: 'Collective Bargaining', seq: 'J K BJ hold K K K I FJ' }],
+	moves: {
+		W1: m('Tut', 'slap', 6, 4, 11, [4, 46, 24, 62], 7, 'L', 10, 0, { v: [[2, 16]] }),
+		W2: m('Tut Tut', 'backfist', 7, 4, 13, [4, 50, 24, 64], 8, 'L', 10, 0, { v: [[2, 18]] }),
+		WE: m('Handbag', 'swing', 9, 5, 19, [0, 60, 12, 66], 14, 'K', 58, 36, { v: [[5, 26]], z: 20, hs: 5 }),
+		M1: m('Hip Check', 'hipcheck', 9, 5, 17, [0, 48, 8, 58], 13, 'H', 14, 0, { v: [[5, 44]], hs: 4, ar: [2, 14] }),
+		H1: m('Audit', 'overhead', 14, 5, 22, [4, 56, 0, 80], 20, 'S', 14, -56, { v: [[8, 24]], hs: 7, ar: [4, 19], z: 20 }),
+		HU: m('Up You Get', 'upper', 10, 5, 22, [0, 46, 8, 84], 13, 'U', 7, 66, { hs: 5, ar: [4, 14], jc: 1 }),
+		BK: m('Elbows Out', 'elbow', 7, 4, 17, [2, 46, 20, 62], 13, 'K', 50, 28, { ar: [2, 10] }),
+		RW: m('Coming Through', 'shoulder', 6, 16, 16, [0, 42, 8, 60], 13, 'K', 60, 34, { v: [[1, 42], [22, 14]], ar: [1, 22], z: 18 }),
+		RH: m('Lariat', 'lariat', 9, 16, 19, [-30, 48, 30, 68], 17, 'K', 50, 44, { v: [[2, 40], [24, 10]], ar: [1, 24], z: 20, hs: 5 }),
+		AW1: m('Elbow Drop', 'airelbow', 6, 10, 9, [0, 40, -10, 48], 9, 'L', 12, 14, { air: 1 }),
+		AM: m('Performance Weight', 'airelbow', 7, 12, 10, [-10, 44, -14, 48], 12, 'K', 24, 20, { air: 1, hs: 3 }),
+		AH: m('Seat Taken', 'flop', 8, 30, 16, [-24, 32, -12, 32], 18, 'S', 14, -60, { air: 1, land: 1, wv: 44, z: 20, hs: 5 }),
+		AT: m('Mandatory Descent', 'slam', 5, 5, 18, [0, 46, -20, 64], 24, 'S', 14, -96, { hs: 9 }),
+		PM: m('Scold', 'headbutt', 7, 3, 9, [0, 34, 10, 50], 8, 'N', 0, 0, { hs: 3 }),
+		CL: m('Use as Directed', 'lariat', 7, 8, 9, [-6, 74, 0, 72], 8, 'K', 54, 34, { z: 28, rh: 5, club: 1, hs: 3, ar: [0, 14] }),
+		TF: m('Return to Sender', 'throwf', 11, 2, 16, [], 20, 'K', 108, 44, {}),
+		TB: m('Suplex Expense', 'suplex', 16, 3, 18, [], 25, 'S', -30, -70, { wv: 50 }),
+		TS: m('Balance the Books', 'slam', 20, 3, 18, [], 28, 'S', 6, -80, { wv: 64 }),
+		SU: m('Thirty-One Years of Service', 'groundpound', 20, 60, 28, [-130, 134, 0, 60], 13, 'U', 8, 50, { rh: 14, z: 80, i: [0, 108], wv: 140, fin: ['W', 34, 110, 60] }),
+		DA: m('Excuse Me', 'hipcheck', 6, 5, 15, [0, 44, 8, 50], 12, 'K', 46, 26, { v: [[1, 36]], ar: [0, 10] }),
+		WK: m('Not Finished', 'swing', 7, 7, 16, [-40, 50, 0, 56], 11, 'K', 56, 32, { i: [0, 14], z: 22 }),
+		F: [ // a step with the shoulder, a charge into the wall, a charge that sweeps everybody along
+			m('Payday', 'shoulder', 8, 8, 20, [0, 46, 6, 66], 13, 'H', 18, 0, { v: [[6, 52], [16, 8]], ar: [0, 16], z: 18, hs: 5 }),
+			m('Payday: Overtime', 'shoulder', 11, 20, 26, [0, 46, 6, 66], 18, 'W', 100, 34, { v: [[9, 66], [31, 10]], ar: [0, 32], z: 20, hs: 7, vd: 75 }),
+			m('Payday: Back Pay', 'shoulder', 12, 44, 24, [-6, 50, 0, 70], 6, 'L', 62, 10, { v: [[9, 74], [56, 10]], rh: 5, z: 32, drag: 135, ar: [0, 60], i: [0, 12], hs: 1, fin: ['W', 24, 110, 40] })],
+		B: [ // she grabs, she grabs from further off and drops them, she grabs one and swings them at the rest
+			m('Hug It Out', 'grab', 6, 5, 24, [0, 54, 0, 62], 0, 'G', 0, 0, { z: 18, v: [[3, 30]], cmd: 1, ar: [0, 11] }),
+			m('Hug It Out: Team Hug', 'grab', 11, 7, 28, [0, 60, 0, 62], 0, 'G', 0, 0, { z: 22, v: [[4, 40], [15, 6]], cmd: 1, then: 'X1', ar: [0, 18] }),
+			m('Hug It Out: Whole Department', 'grab', 9, 9, 26, [0, 66, 0, 66], 0, 'G', 0, 0, { z: 30, v: [[3, 46], [14, 6]], cmd: 1, then: 'X2', i: [0, 18] })],
+		X1: m('Settled', 'suplex', 14, 3, 20, [], 26, 'S', -20, -74, { wv: 62, hs: 6, thr: 'S', i: [0, 16] }),
+		X2: m('Company Picnic', 'hugspin', 6, 48, 18, [-78, 82, 0, 74], 10, 'K', 60, 40, { rh: 8, z: 46, club: 1, thr: 'F', i: [0, 56], hs: 1 }),
+		D: [ // under her feet, across half the room, three times over
+			m('Quarter End', 'groundpound', 9, 4, 22, [-34, 54, 0, 26], 10, 'U', 6, 44, { z: 28, ar: [0, 13], hs: 3 }),
+			m('Quarter End: Restated', 'groundpound', 13, 4, 27, [-80, 86, 0, 26], 14, 'U', 10, 62, { z: 46, wv: 84, ar: [0, 20], hs: 5 }),
+			m('Quarter End: Full Audit', 'groundpound', 14, 40, 26, [-150, 154, 0, 100], 10, 'U', 4, 48, { z: 90, rh: 13, wv: 150, ar: [0, 56], i: [0, 16], fin: ['W', 20, 90, 56] })],
+		aF: [
+			m('Payday, from above', 'airelbow', 6, 24, 14, [0, 44, -14, 46], 13, 'K', 30, 30, { v: [[5, 40, -50]], land: 1 }),
+			m('Payday, express', 'shoulder', 7, 26, 16, [0, 48, -12, 54], 17, 'W', 90, 34, { v: [[6, 70, -24]], land: 1, ar: [0, 34], hs: 5 }),
+			m('Payday, backdated', 'shoulder', 8, 40, 18, [-6, 50, -14, 60], 7, 'L', 54, 6, { v: [[7, 84, -14]], land: 1, rh: 5, drag: 110, ar: [0, 50], z: 28, wv: 60 })],
+		aD: [
+			m('Take a Seat', 'flop', 6, 40, 16, [-24, 30, -12, 32], 13, 'S', 10, -60, { v: [[5, 4, -80]], land: 1 }),
+			m('Take Two Seats', 'flop', 8, 40, 20, [-34, 38, -12, 34], 17, 'K', 40, 46, { v: [[7, 8, -100]], land: 1, wv: 76, hs: 5 }),
+			m('Take the Whole Row', 'flop', 9, 44, 22, [-40, 44, -14, 36], 18, 'U', 10, 60, { v: [[8, 14, -120]], land: 1, wv: 120, hop: 2, z: 30, hs: 6, i: [0, 10] })] } };

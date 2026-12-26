@@ -1,0 +1,50 @@
+import { m } from '../make.js';
+// Lives in the air: an air dash, a second jump, six air hits in a row and less weight than anybody.
+export default { id: 'anna', name: 'Anna', job: 'Design', type: 'fast', hp: 175, walk: 25, run: 47, jump: 60, w: 0, free: 1, grav: 60, lift: 19, jcup: 8, airctl: 70, airsp: 3, djump: 1, airdash: 46, airchain: 6, dash: { v: 54, z: 32, len: 16, iv: 12 },
+	rule: 'Lives in the air: air dash, second jump, and the longest air chains.',
+	how: 'Get them up, go after them, and come down when you feel like it. Little damage a hit, so land a lot of them.',
+	ai: { far: ['FJ', 'FK', 'jump> FJ'], mid: ['FJ', 'jump> J J K', 'BK'], crowd: ['BK', 'BJ'], up: ['jump J J K', 'DJ jump J J', 'jump BJ'], jumpy: 34 },
+	combos: [
+		{ n: 'Cloud Storage', seq: 'J K ^L jump J J J dash J J K' },
+		{ n: 'Infinite Canvas', seq: 'J J K DJ jump J J J jump J J BJ' },
+		{ n: 'Golden Ratio', seq: 'K ^L jump J J K jump J J K FJ' },
+		{ n: 'Motion Design', seq: 'J K DJ jump J J dash J K BL', pow: 1 }],
+	moves: {
+		W1: m('Nudge', 'lowkick', 3, 3, 6, [4, 40, 8, 40], 4, 'L', 9, 0, { v: [[1, 18]] }),
+		W2: m('Snap to Grid', 'sidekick', 3, 3, 7, [6, 46, 24, 54], 4, 'L', 9, 0, { v: [[1, 20]] }),
+		W3: m('Kerning', 'roundkick', 4, 3, 8, [4, 46, 28, 66], 4, 'L', 9, 0, { v: [[1, 20]] }),
+		WE: m('Drop Shadow', 'spinkick', 6, 5, 13, [0, 50, 20, 64], 8, 'K', 50, 36, { v: [[2, 36]], z: 18, hs: 3 }),
+		M1: m('Crop', 'splitkick', 6, 4, 12, [-30, 48, 10, 52], 8, 'H', 14, 0, { z: 20, v: [[2, 20]], hs: 1 }),
+		H1: m('Bold', 'spinkick', 9, 5, 16, [0, 54, 16, 66], 11, 'K', 40, 40, { v: [[4, 40]], hs: 4, z: 18 }),
+		HU: m('Ascender', 'flipkick', 5, 6, 17, [0, 42, 8, 88], 7, 'U', 9, 78, { v: [[4, 8]], hs: 3, jc: 1 }),
+		BK: m('Mirror', 'backkick', 5, 4, 12, [4, 50, 18, 54], 7, 'H', 22, 0, {}),
+		RW: m('Swipe', 'flykick', 4, 12, 11, [2, 44, 12, 50], 7, 'H', 24, 0, { v: [[1, 60, 18]] }),
+		RH: m('Cartwheel', 'cartwheel', 5, 16, 11, [-14, 34, 4, 70], 5, 'U', 14, 60, { v: [[1, 50]], rh: 8, z: 16, jc: 1 }),
+		AW1: m('Float Left', 'airkick', 3, 5, 5, [0, 44, -6, 50], 4, 'L', 9, 24, { air: 1 }),
+		AW2: m('Float Right', 'airhook', 3, 5, 5, [0, 46, 0, 62], 4, 'L', 9, 26, { air: 1 }),
+		AM: m('Parallax', 'splitkick', 4, 5, 7, [-28, 48, -8, 56], 6, 'L', 9, 30, { air: 1, z: 18, hs: 1 }),
+		AH: m('Descender', 'axe', 6, 7, 9, [0, 44, -20, 52], 9, 'S', 14, -76, { air: 1, hs: 4 }),
+		AT: m('Drag Down', 'flipkick', 4, 5, 13, [0, 42, -18, 60], 14, 'S', 22, -90, { hs: 6 }),
+		PM: m('Knee', 'knee', 4, 3, 7, [0, 34, 10, 50], 4, 'N', 0, 0, {}),
+		TF: m('Head Scissors', 'flipkick', 12, 2, 14, [], 12, 'K', 84, 50, {}),
+		TB: m('Flip Horizontal', 'throwb', 10, 2, 12, [], 11, 'K', 88, 46, {}),
+		TS: m('Launch Page', 'upper', 9, 2, 10, [], 8, 'U', 8, 92, { jc: 1 }),
+		SU: m('The Rebrand', 'whirl', 12, 70, 20, [-60, 66, 0, 96], 6, 'L', 4, 24, { rh: 5, z: 44, i: [0, 90], v: [[12, 22]], fin: ['U', 24, 40, 100] }),
+		DA: m('Tab Switch', 'lowkick', 3, 4, 10, [0, 42, 0, 34], 6, 'H', 14, 0, { v: [[1, 48]] }),
+		WK: m('Refresh', 'splitkick', 4, 8, 12, [-40, 42, 0, 50], 6, 'K', 40, 32, { i: [0, 12], z: 22 }),
+		F: [ // a short kick, one across the room, and one that goes through everybody
+			m('Smooth Scroll', 'flykick', 5, 9, 18, [0, 44, 8, 52], 9, 'H', 12, 0, { v: [[2, 62, 12], [14, 14]] }),
+			m('Smooth Scroll: Page Down', 'flykick', 7, 17, 20, [0, 46, 6, 54], 13, 'K', 46, 34, { v: [[4, 92, 20], [24, 16]], i: [0, 7], hs: 3 }),
+			m('Smooth Scroll: Endless Feed', 'flykick', 8, 34, 18, [-14, 48, 2, 60], 6, 'L', 26, 24, { v: [[5, 104, 16], [42, 16]], rh: 6, z: 24, drag: 135, i: [0, 14], ar: [14, 44], fin: ['W', 14, 90, 40] })],
+		B: [ // hanging in the air and turning: a moment, a steerable while, a storm that pulls them in
+			m('Colour Picker', 'spinkick', 5, 11, 15, [-38, 46, 4, 60], 4, 'L', 5, 24, { v: [[2, 8, 26]], rh: 5, z: 20, both: 1, hang: 34, float: 1 }),
+			m('Colour Picker: Gradient', 'spinkick', 6, 26, 16, [-40, 48, 0, 62], 4, 'L', 6, 26, { v: [[3, 16, 40]], rh: 6, z: 24, hang: 46, float: 1 }),
+			m('Colour Picker: Full Saturation', 'whirl', 7, 40, 16, [-66, 70, -4, 84], 4, 'L', 2, 26, { v: [[4, 6, 44]], rh: 5, z: 40, pull: 12, hang: 50, float: 1, i: [0, 9], fin: ['K', 14, 60, 50] })],
+		D: [ // a launcher to jump after, one that takes her along, one that brings the ceiling down
+			m('Rise Above', 'upper', 5, 5, 22, [0, 42, 2, 84], 7, 'U', 9, 86, { v: [[2, 18]], hs: 3, jc: 1, both: 1 }),
+			m('Rise Above: Superscript', 'flipkick', 5, 14, 20, [-6, 44, 0, 94], 4, 'U', 9, 66, { v: [[3, 12, 66]], rh: 5, i: [0, 7], jc: 1 }),
+			m('Rise Above: Hero Image', 'flipkick', 6, 26, 22, [-26, 48, -8, 104], 4, 'U', 7, 62, { v: [[4, 10, 84]], rh: 5, z: 26, i: [0, 16], fin: ['S', 16, 20, -96], jc: 1 })],
+		aF: [
+			m('Smooth Scroll, falling', 'flykick', 4, 14, 8, [0, 44, -14, 44], 8, 'L', 14, 22, { v: [[2, 70, -16]] }),
+			m('Smooth Scroll, bouncing', 'flykick', 5, 20, 8, [0, 44, -18, 40], 10, 'S', 10, -60, { v: [[3, 56, -56]], bounce: 60, hs: 2 }),
+			m('Smooth Scroll, everywhere', 'flykick', 6, 34, 10, [-14, 48, -14, 50], 5, 'L', 22, 24, { v: [[4, 90, 26]], rh: 5, z: 24, drag: 110, float: 1, i: [0, 10], fin: ['W', 14, 90, 30] })] } };

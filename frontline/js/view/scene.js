@@ -6,16 +6,19 @@ import { happen } from './events.js';
 import { paintFloor, wallGeo, Marks } from './floor.js';
 import { bodyGeo, legGeo, gunGeo, cartGeo, cartGunGeo, furnGeo, growGeo, STEPS, build } from './models.js';
 import { MAPS } from '../data/map.js';
-import { RULES, SQUADS, WEAPONS, SHELLS, PROPS, TEAMS } from '../data/rules.js';
-import { los } from '../sim/cover.js';
+import { RULES, SQUADS, WEAPONS, SHELLS, SETUPS, PROPS, TEAMS } from '../data/rules.js';
+import { los, pane } from '../sim/cover.js';
+import { span } from '../sim/combat.js';
 import { DX, DY } from '../sim/path.js';
 
 const A = Math.PI / 128, K = 1 / 1024, TAU = Math.PI * 2;
 export const teamRGB = TEAMS.map((t) => rgb(t.color));
 export const COVER = [rgb(0xff5a4a), rgb(0xffd23a), rgb(0x58e070)];
 const WHITE = COL.white, GREY = rgb(0x9aa2ae), HOT = rgb(0xffa31a);
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const near = (a, b, k) => { const d = b - a; return a + (d - Math.round(d / TAU) * TAU) * Math.min(1, k); }; // turn a towards b
 export const QUALITY = { low: { px: 0.75, shadow: 0, fx: 0.5, aa: false }, medium: { px: 1, shadow: 1024, fx: 0.85, aa: true }, high: { px: 1.75, shadow: 2048, fx: 1, aa: true } };
+const THIN = { screen: 1, panel: 1, glass: 2 }, MANY = new Set(['shelf', 'board', 'counter']);
 const potGeo = () => build().cyl(0, -0.14, 0, 0.1, 0.15, 0.26, 0x5a3018).cyl(0, 0.12, 0, 0.12, 0.1, 0.05, 0x1c1c22).box(0.17, -0.08, 0, 0.05, 0.18, 0.05, 0x1c1c22).geo();
 const weightGeo = () => build().ball(0, 0, 0, 0.17, 0x5ad0c0, { glow: 0.4 }).cyl(0, -0.18, 0, 0.13, 0.13, 0.06, 0x2a2a32).geo();
 
@@ -27,7 +30,7 @@ export class View {
 		this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(36, 1, 0.5, 200);
 		this.scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x8a7a68, 1.75));
 		this.sun = new THREE.DirectionalLight(0xfff0d8, 2.1); this.scene.add(this.sun, this.sun.target);
-		this.mat = toyMaterial(); this.look = { x: 20, z: 12, d: 24 }; this.time = 0; this.batches = new Map(); this.ghosts = []; this.anim = new Map();
+		this.mat = toyMaterial(); this.see = toyMaterial({ transparent: true, opacity: 0.38, depthWrite: false }); this.look = { x: 20, z: 12, d: 24 }; this.time = 0; this.batches = new Map(); this.ghosts = []; this.anim = new Map();
 		this.shakeOn = true; this.frames = 0; this.stop = 0;
 		this.setQuality(quality);
 	}
@@ -50,15 +53,15 @@ export class View {
 		const f = (this.floor = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h, 21, 13).rotateX(-Math.PI / 2).translate(s.w / 2, 0, s.h / 2), new THREE.MeshLambertMaterial({ map: this.tex }))); f.receiveShadow = true; this.scene.add(f);
 		this.walls = new Batch(this.scene, wallGeo(s, M), this.mat, { max: 1 }); this.walls.yaw(0, 0, 0, 0, 1); this.walls.end();
 		this.fx = new Fx(this.scene); this.fx.scale = this.q.fx; this.marks = new Marks(this.scene);
-		this.arcs = new Map(); this.ghosts = []; this.anim.clear(); this.grown = s.players.map(() => new Map()); this.shook = new Map(); this.aim();
+		this.arcs = new Map(); this.pops = new Map(); this.ghosts = []; this.anim.clear(); this.grown = s.players.map(() => new Map()); this.shook = new Map(); this.aim();
 	}
 	close() {
 		if (!this.s) return;
 		this.scene.remove(this.floor); this.floor.geometry.dispose(); this.floor.material.dispose(); this.tex.dispose(); this.walls.dispose(); this.fx.dispose(); this.marks.dispose();
 		for (const b of this.batches.values()) b.dispose();
-		this.batches.clear(); this.s = null;
+		this.batches.clear(); this.wash = null; this.s = null;
 	}
-	batch(id, geo, o) { let b = this.batches.get(id); if (!b) { b = new Batch(this.scene, geo(), this.mat, { max: 16, ...o }); this.batches.set(id, b); } return b; }
+	batch(id, geo, o) { let b = this.batches.get(id); if (!b) { b = new Batch(this.scene, geo(), (o && o.mat) || this.mat, { max: 16, ...o }); this.batches.set(id, b); } return b; }
 
 	// ------------------------------------------------ camera
 	aim() {
@@ -108,6 +111,7 @@ export class View {
 	}
 	points(s, T) {
 		const M = this.marks, r = RULES.capture.r * K;
+		this.rooms(s, T);
 		for (const p of s.points) {
 			const x = p.x * K, z = p.y * K, c = p.own < 0 ? GREY : teamRGB[p.own], k = p.cap / RULES.capture.need;
 			M.ring(x, z, r - 0.14, r, c, p.own < 0 ? 0.7 : 1); M.disc(x, z, r - 0.14, c, 0.05, p.own < 0 ? 0.1 : 0.26, 0.03, 40);
@@ -119,18 +123,44 @@ export class View {
 			if (col) this.batch('cl', () => furnGeo('cloth')).yaw(x, 0.5 + up * 1.5, z, 0.25 + Math.sin(T * 2.6 + p.x) * 0.22, 1.05, col);
 		}
 	}
+	// The floor of a room takes the colour of whoever holds it: it spreads out from the circle when it changes hands.
+	rooms(s, T) {
+		const M = this.marks, W = (this.wash ??= new Map());
+		s.points.forEach((p, i) => {
+			const r = this.M.rects[i]; if (!r) return;
+			let w = W.get(i); if (!w) W.set(i, (w = { own: p.own, t: T - 9, was: -1 })); if (w.own !== p.own) { w.was = w.own; w.own = p.own; w.t = T; }
+			const g = Math.min(1, (T - w.t) / 0.9), x = p.x * K, z = p.y * K, k = 1 - (1 - g) ** 2, own = p.own, L = (a, b) => a + (b - a) * k;
+			if (g < 1 && w.was >= 0) M.quad(r[0], r[1], r[0] + r[2], r[1], r[0] + r[2], r[1] + r[3], r[0], r[1] + r[3], 0.018, teamRGB[w.was], 0.3 * (1 - k));
+			if (own < 0) return;
+			const a = L(x, r[0]), b = L(z, r[1]), c = L(x, r[0] + r[2]), d = L(z, r[1] + r[3]), C1 = teamRGB[own];
+			M.quad(a, b, c, b, c, d, a, d, 0.02, C1, 0.3 + 0.25 * (1 - k));
+			for (const [x1, z1, x2, z2] of [[a, b, c, b], [c, b, c, d], [c, d, a, d], [a, d, a, b]]) { const u = Math.sign(x2 - x1) * 0.18, v = Math.sign(z2 - z1) * 0.18; M.line(x1 - v + u, z1 + u + v, x2 - v - u, z2 + u - v, 0.2, C1, 0.75, 0, 0.022); }
+		});
+	}
 	furniture(s, dt) {
 		const sh = this.shook;
 		s.props.forEach((p, i) => {
 			const D = PROPS[p.k], x = p.x + D.w / 2, z = p.y + D.h / 2;
+			if (p.d && p.k === 'glass') { this.batch('shards', () => furnGeo('shards'), { shadow: false }).yaw(x, 0, z, i * 1.3, 1.3, WHITE); return; }
 			if (p.d) { if (p.k !== 'boxes') this.batch('rub', () => furnGeo('rubble'), { shadow: false }).yaw(x, 0, z, i * 1.7, D.cov === 2 ? 1.5 : 1); return; }
 			let k = sh.get(i) || 0, j = 0, y = 0;
 			if (k > 0) { k -= dt * 7; if (k <= 0) sh.delete(i); else { sh.set(i, k); j = Math.sin(k * 26) * k * 0.05; } }
 			const key = 'b' + (p.y * s.w + p.x), n = sh.get(key);
 			if (n > 0) { sh.set(key, n - dt * 3); y = n * 0.5; } else if (n !== undefined) sh.delete(key);
 			const hurt = D.hp ? 1 - p.hp / D.hp : 0, tl = hurt * 0.09;
-			this.batch('f' + p.k, () => furnGeo(p.k)).put(x + j, y, z + j * 0.6, 1, tl, 0, -tl, 1, 0, 1, 1 - hurt * 0.16, 1, WHITE, hurt * 0.42, k > 0.6 ? 0.25 : 0);
+			if (THIN[p.k]) return this.thin(s, p, x + j * 0.5, z + j * 0.5, hurt, k > 0.6 ? 0.3 : 0);
+			const kind = MANY.has(p.k) ? p.k + (p.k === 'counter' ? [2, 0, 1][p.y % 3] : (p.x * 5 + p.y * 3) % 3) : p.k;
+			if (p.k === 'counter') this.batch('awn', () => furnGeo('awning')).yaw(x, 1.95, z, 0, 1, WHITE);
+			this.batch('f' + kind, () => furnGeo(kind)).put(x + j, y, z + j * 0.6, 1, tl, 0, -tl, 1, 0, 1, 1 - hurt * 0.16, 1, WHITE, hurt * 0.42, k > 0.6 ? 0.25 : 0);
 		});
+	}
+	// Partitions and glass: a post, and an arm to every neighbour of the same sort or a wall.
+	thin(s, p, x, z, hurt, flash) {
+		const w = s.w, c = p.y * w + p.x, G = p.k === 'glass', own = (o) => { const i = s._pid[o]; return i ? THIN[s.props[i - 1].k] === THIN[p.k] : this.M.wall[o] === 1; };
+		let l = [own(c + 1), own(c + w), own(c - 1), own(c - w)]; if (!l.some(Boolean)) l = [1, 0, 1, 0];
+		if (G && (l[0] || l[2])) l[1] = l[3] = 0;
+		if (!G || (p.x + p.y) % 2) this.batch(p.k + 'P', () => furnGeo(p.k + 'P')).yaw(x, 0, z, 0, 1, WHITE, hurt * 0.4, flash);
+		l.forEach((on, e) => { if (!on) return; const a = (e * Math.PI) / 2; this.batch(p.k + 'A', () => furnGeo(p.k + 'A')).yaw(x, 0, z, a, 1, WHITE, hurt * 0.4, flash); if (G) this.batch('glassW', () => furnGeo('glassW'), { mat: this.see, shadow: false, order: 3 }).yaw(x, 0, z, a, 1, WHITE, 0, hurt * 0.9 + flash); });
 	}
 	offices(s, T) {
 		const lots = this.M.lots, seat = [0, 0]; if (!lots) return;
@@ -148,6 +178,7 @@ export class View {
 		const Q = SQUADS[q.k], tint = teamRGB[q.t], sel = ui.sel && ui.sel.has(q.id), M = this.marks, L = this.look, cx = q.x * K, cz = q.y * K;
 		if (Math.abs(cx - L.x) > L.d * 1.25 + 4 || cz < L.z - L.d * 1.3 - 4 || cz > L.z + L.d * 0.75 + 4) return;
 		if (q.gun) this.arc(s, q, sel);
+		if (q.set) this.setup(s, q, sel, T);
 		for (let i = 0; i < q.m.length; i++) {
 			const m = q.m[i]; let n = this.anim.get(m.id);
 			if (!n) this.anim.set(m.id, (n = { f: m.f * A, px: m.x, py: m.y, qx: m.x, qy: m.y, tick: s.tick, low: 0, step: Math.random() * 6, kick: 0, hurt: 0, hx: 0, hz: 0, run: 0 }));
@@ -156,7 +187,7 @@ export class View {
 			n.f = near(n.f, m.f * A, dt * 14); n.run += ((go ? 1 : 0) - n.run) * Math.min(1, dt * 12); if (go) n.step += dt * (q.st === 'flee' ? 21 : q.pin ? 8 : 14);
 			n.kick = Math.max(0, n.kick - dt * 9); n.hurt = Math.max(0, n.hurt - dt * 5.5);
 			// standing, kneeling behind something, flat on the floor
-			const cov = !go && this.coverHere(s, m), want = Q.wheels ? 0 : q.pin === 2 ? 2 : q.pin === 1 || (cov && !q.act) || (q.gun && !go) ? 1 : 0;
+			const cov = !go && this.coverHere(s, m), want = Q.wheels ? 0 : q.pin === 2 ? 2 : q.pin === 1 || (cov && !q.act) || (q.gun && !go) || q.set ? 1 : 0;
 			n.low += (want - n.low) * Math.min(1, dt * 11);
 			if (cov) this.coverMarks(s, m, x, z, sel);
 			M.disc(x, z, sel ? 0.4 : 0.34, tint, 0.62, 0.45); if (sel) M.ring(x, z, 0.3, 0.38, WHITE, 0.95, 0, TAU, 0.05, 20);
@@ -172,6 +203,7 @@ export class View {
 			if (q.st === 'flee' && Math.random() < dt * 5) { this.fx.puff(x, 0.1, z, { s: 0.09, gr: 0.4, l: 0.4 }); if (Math.random() < 0.3) this.fx.bit(x, 0.8, z, { vy: 2, vx: -c * 1.5, vz: -w * 1.5, s: 0.17, paper: 1 }); }
 			if (q.pin === 2 && Math.random() < dt * 2.5) this.fx.bit(x + Math.random() - 0.5, 0.6, z + Math.random() - 0.5, { vy: 1.4, s: 0.15, paper: 1, stay: 0 });
 		}
+		if (q.mend) for (const m of q.m) if (m.hp < (Q.hp || RULES.hp) && Math.random() < dt * 1.6) this.fx.plus(m.x * K + (Math.random() - 0.5) * 0.5, 1.1, m.y * K);
 		if (q.act && q.act.k === 'toss') M.ring(q.act.x * K, q.act.y * K, SHELLS.coffee.r * K - 0.1, SHELLS.coffee.r * K, HOT, 0.6);
 		if (q.act && q.act.k === 'build' && Math.random() < dt * 14) this.fx.puff(q.act.x * K + Math.random() - 0.5, 0.3, q.act.y * K + Math.random() - 0.5, { vy: 0.6, s: 0.08, gr: 0.3, l: 0.4 });
 		if (sel && q.o === ui.me && q.st !== 'flee') for (const m of q.m) if (m.p.length) M.ring((m.sp % s.w) + 0.5, Math.floor(m.sp / s.w) + 0.5, 0.2, 0.3, COL.green, 0.7, 0, TAU, 0.05, 16);
@@ -195,23 +227,41 @@ export class View {
 		const cx = m.x >> 10, cy = m.y >> 10;
 		for (let e = 0; e < 8; e += 2) { const c = s._cov[(cy + DY[e]) * s.w + cx + DX[e]]; if (!c) continue; const f = (e * Math.PI) / 4; this.marks.ring(x, z, 0.38, c === 2 ? 0.55 : 0.5, COVER[c], strong ? 1 : 0.85, f - 0.7, f + 0.7, 0.07, 26); }
 	}
+	// How far each ray of a wedge gets before a wall, a shelf or glass stops it. Kept until something changes.
+	wedge(s, id, x, y, f, W) {
+		const key = `${x},${y},${f},${W.arc},${W.range},${s.pver}`; let R = this.arcs.get(id); if (R && R.key === key) return R;
+		R = { key, d: [] }; const n = Math.max(12, W.arc);
+		for (let i = 0; i <= n; i++) { const a = (f - W.arc + (2 * W.arc * i) / n) * A, ca = Math.cos(a), sa = Math.sin(a); let d = 0.5; while (d < W.range) { const X = Math.round(x + ca * d * 1024), Y = Math.round(y + sa * d * 1024); if (!los(s, x, y, X, Y) || pane(s, x, y, X, Y) >= 0) break; d += 0.35; } R.d.push([ca, sa, Math.min(d, W.range)]); }
+		this.arcs.set(id, R); return R;
+	}
+	drawWedge(R, x, z, k, c, al, edge, dash = 0) {
+		const M = this.marks, at = (p, d) => [x + p[0] * d, z + p[1] * d];
+		for (let i = 0; i + 1 < R.d.length; i++) {
+			const p = R.d[i], o = R.d[i + 1], a1 = at(p, 0.6), b1 = at(o, 0.6), b2 = at(o, o[2] * k), a2 = at(p, p[2] * k), a3 = at(p, Math.max(0, p[2] * k - 0.12)), b3 = at(o, Math.max(0, o[2] * k - 0.12));
+			M.quad(...a1, ...b1, ...b2, ...a2, 0.03, c, al, al * 0.45); M.quad(...a3, ...a2, ...b2, ...b3, 0.045, c, edge);
+		}
+		for (const p of [R.d[0], R.d[R.d.length - 1]]) M.line(...at(p, 0.6), ...at(p, p[2] * k), 0.1, c, edge, dash);
+	}
 	arc(s, q, sel) { // what a gun covers, cut off by walls
-		const W = WEAPONS[SQUADS[q.k].w], g = q.gun, m = q.m[0], M = this.marks, c = teamRGB[q.t]; if (!m) return;
+		const W = span(q), g = q.gun, m = q.m[0], M = this.marks, c = teamRGB[q.t]; if (!m) return;
 		const x = m.x * K, z = m.y * K;
 		if (W.shell) { if (sel) { M.ring(x, z, W.range - 0.12, W.range, c, 0.7, 0, TAU, 0.04, 64); M.ring(x, z, W.min - 0.1, W.min, c, 0.5); } return; }
 		if (!g.st) return;
-		const key = `${m.x},${m.y},${g.f}`; let R = this.arcs.get(q.id);
-		if (!R || R.key !== key) {
-			R = { key, d: [] }; const n = 26;
-			for (let i = 0; i <= n; i++) { const a = (g.f - W.arc + (2 * W.arc * i) / n) * A, ca = Math.cos(a), sa = Math.sin(a); let d = 0.5; while (d < W.range && los(s, m.x, m.y, Math.round(m.x + ca * d * 1024), Math.round(m.y + sa * d * 1024))) d += 0.35; R.d.push([ca, sa, Math.min(d, W.range)]); }
-			this.arcs.set(q.id, R);
-		}
-		const ready = g.st === 2, k = ready ? 1 : g.st === 1 ? 1 - g.t / W.setup : 1 - g.t / W.turn, al = (ready ? 0.3 : 0.12) * (q.pin === 2 ? 0.4 : 1) + (sel ? 0.08 : 0), at = (p, d) => [x + p[0] * d, z + p[1] * d];
-		for (let i = 0; i + 1 < R.d.length; i++) {
-			const p = R.d[i], o = R.d[i + 1], a1 = at(p, 0.6), b1 = at(o, 0.6), b2 = at(o, o[2] * k), a2 = at(p, p[2] * k), a3 = at(p, Math.max(0, p[2] * k - 0.12)), b3 = at(o, Math.max(0, o[2] * k - 0.12));
-			M.quad(...a1, ...b1, ...b2, ...a2, 0.03, c, al, al * 0.45); M.quad(...a3, ...a2, ...b2, ...b3, 0.045, c, ready ? 0.95 : 0.5);
-		}
-		for (const p of [R.d[0], R.d[R.d.length - 1]]) M.line(...at(p, 0.6), ...at(p, p[2] * k), 0.1, c, ready ? 0.95 : 0.55, ready ? 0 : 1.5);
+		const T0 = WEAPONS[SQUADS[q.k].w], ready = g.st === 2, k = ready ? 1 : g.st === 1 ? 1 - g.t / T0.setup : 1 - g.t / T0.turn, pop = this.popped(q.id);
+		this.drawWedge(this.wedge(s, q.id, m.x, m.y, g.f, W), x, z, k, pop > 0 ? mix(c, WHITE, pop) : c, (ready ? 0.3 : 0.12) * (q.pin === 2 ? 0.4 : 1) + (sel ? 0.08 : 0) + pop * 0.4, ready ? 0.95 : 0.5, ready ? 0 : 1.5);
+	}
+	popped(id) { const t = this.pops.get(id); return t === undefined ? 0 : Math.max(0, 1 - (this.time - t) / 0.5); } // the flash when something is ready
+	setup(s, q, sel, T) { // an ambush or an urn, on the floor for everybody to see
+		const S = q.set, D = SETUPS[S.k], c = teamRGB[q.t], M = this.marks, k = S.st === 2 ? 1 : 1 - S.t / D.time, pop = this.popped(q.id), x = S.x * K, z = S.y * K;
+		if (S.k === 'ambush') { const w = S.st === 2 ? 0.55 + 0.4 * Math.sin(T * 4) : 0.5; this.drawWedge(this.wedge(s, q.id, S.x, S.y, S.f, D), x, z, k, pop ? mix(c, WHITE, pop) : c, 0.28 + pop * 0.4 + (sel ? 0.1 : 0), w, 1.5); return; }
+		M.ring(x, z, D.r * k - 0.14, D.r * k, c, 0.9, 0, TAU, 0.045, 48); if (S.st === 2) { M.disc(x, z, D.r, COL.green, 0.1 + pop * 0.4, 0.2, 0.03, 40); const r = (T * 0.5) % 1; M.ring(x, z, Math.max(0, D.r * r - 0.1), D.r * r, COL.green, 0.5 * (1 - r)); if (Math.random() < 0.1) this.fx.puff(x, 1.35, z, { vy: 0.7, s: 0.07, gr: 0.3, l: 0.9, c: COL.steam }); }
+	}
+	// what would be covered if it were set up here. kind: gun, ambush, urn, tube
+	ghost(s, kind, x, y, f, W) {
+		const M = this.marks, X = x * K, Z = y * K;
+		if (kind === 'urn') { M.ring(X, Z, W.r - 0.14, W.r, COL.green, 0.95, 0, TAU, 0.05, 48); M.disc(X, Z, W.r, COL.green, 0.12, 0.25, 0.03, 40); return; }
+		if (kind === 'tube') { M.ring(X, Z, W.range - 0.14, W.range, WHITE, 0.8, 0, TAU, 0.05, 64); M.ring(X, Z, W.min - 0.14, W.min, HOT, 0.9); M.disc(X, Z, W.min, HOT, 0.12, 0.2); return; }
+		this.drawWedge(this.wedge(s, 'ghost', x, y, f, W), X, Z, 1, COL.yellow, 0.26, 0.95);
 	}
 	fallen(dt) { // people who have had enough: they tumble, lie there for a moment, and are gone
 		let n = 0;

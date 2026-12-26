@@ -1,9 +1,9 @@
 // Playing a match: mouse, keys, orders, badges over the squads, cards, scores.
 import { el, set, css, cls, clock } from './dom.js';
-import { plan, facing, layout, held, strength, full, boxCells, atHome } from '../sim/sim.js';
+import { plan, facing, layout, held, strength, full, boxCells, atHome, canSet, anchor, midX, midY } from '../sim/sim.js';
 import { atan2, hyp } from '../sim/math.js';
 import { coverAt } from '../sim/cover.js';
-import { RULES, SQUADS, SHELLS, BUILD, DEPTS, TEAMS } from '../data/rules.js';
+import { RULES, SQUADS, SHELLS, SETUPS, WEAPONS, DEPTS, TEAMS } from '../data/rules.js';
 import { MAPS } from '../data/map.js';
 import { teamRGB, COVER } from '../view/scene.js';
 import { Hints } from './hints.js';
@@ -13,6 +13,7 @@ const SAY = {
 	select: { temps: ['Is this billable?', 'Ready, I think.', 'First day.'], closers: ['Talk to me.', 'Always be closing.', 'What\'s the target?'], baristas: ['Name for the cup?', 'It\'s hot.', 'Next!'], labelers: ['Loaded. Label side out.', 'Where do you want it?'], handymen: ['What\'s broken?', 'Got my drill.'], cart: ['Mail!', 'Wheels are straight. Mostly.'], mortar: ['Tubes are clear.', 'Mind your heads.'] },
 	move: { temps: ['On our way.', 'Cutting through accounting.'], closers: ['Moving in.', 'Already there.'], baristas: ['Coming through, hot!', 'On it.'], labelers: ['Heavy. Give us a minute.', 'Packing up.'], handymen: ['Right then.', 'Bring the ladder.'], cart: ['Beep beep.'], mortar: ['Moving the plumbing.'] },
 	attack: { temps: ['Stapling!', 'Per my last email!'], closers: ['Close them!', 'Sign here!'], baristas: ['Order up!'], labelers: ['Labelling them.'], handymen: ['This will need fixing after.'], cart: ['Special delivery!'], mortar: ['Paperweight away.'] },
+	set: { closers: ['Act natural.', 'Nobody breathe.', 'Wait for it.'], baristas: ['Fresh pot!', 'Free refills!'], labelers: ['Loaded and pointed.', 'Nobody gets past.'], mortar: ['Tubes are up.'], handymen: ['That will hold.'] },
 	flee: ['Nope! Nope!', 'Lunch break!', 'Working from home!', 'I have a thing!'],
 };
 
@@ -66,7 +67,7 @@ export class Game {
 			const n = Q.wheels ? `w${Math.ceil(strength(q) / 20)}` : q.m.map((m) => (m.hp > 45 ? 2 : 1)).join('') + '/' + full(q);
 			if (c._n !== n) { c._n = n; c.pips.replaceChildren(...(Q.wheels ? Array.from({ length: 5 }, (_, k) => el('i' + (k < Math.ceil(strength(q) / 20) ? '.a' : ''))) : Array.from({ length: full(q) }, (_, k) => el('i' + (q.m[k] ? (q.m[k].hp > 45 ? '.a' : '.b') : ''))))); }
 			css(c.children[4].firstChild, 'width', q.sup / 10 + '%'); cls(c, 'pin', q.pin === 2); cls(c, 'slow', q.pin === 1); set(c.children[2], '★'.repeat(q.rank));
-			set(c.lastChild, q.st === 'flee' ? 'Running home' : q.pin === 2 ? 'PINNED' : atHome(s, q) && strength(q) < 98 ? 'Recovering' : q.pin ? 'Under fire' : q.gun && q.gun.st === 1 ? 'Setting up' : q.gun && q.gun.st === 3 ? 'Turning' : (Q.toss || Q.build) && q.cd > 0 ? `${Q.toss ? 'Coffee' : 'Boxes'} in ${Math.ceil(q.cd / 10)}` : (Q.toss || Q.build) ? 'G ready' : '');
+			set(c.lastChild, q.st === 'flee' ? 'Running home' : q.pin === 2 ? 'PINNED' : atHome(s, q) && strength(q) < 98 ? 'Recovering' : q.pin ? 'Under fire' : q.mend ? 'Resting' : (q.gun && q.gun.st === 1) || (q.set && q.set.st === 1) ? 'Setting up' : q.set ? (q.set.k === 'urn' ? 'Urn is on' : 'In ambush') : q.gun && q.gun.st === 3 ? 'Turning' : (Q.toss || Q.build) && q.cd > 0 ? `${Q.toss ? 'Coffee' : 'Boxes'} in ${Math.ceil(q.cd / 10)}` : Q.set && q.scd > 0 ? 'E in ' + Math.ceil(q.scd / 10) : Q.toss ? 'G and E' : canSet(q) ? 'E to set up' : '');
 		});
 		const T = DEPTS[p.dep].track; this.steps.forEach((e, i) => css(e.firstChild, 'width', i <= p.stage ? '100%' : i === p.stage + 1 ? Math.min(100, (100 * (p.g - T[i - 1].at)) / (T[i].at - T[i - 1].at)) + '%' : '0%'));
 	}
@@ -83,6 +84,9 @@ export class Game {
 			case 'taken': { const n = s.points[e.i].name; if (e.tm === this.team) { A.ui('taken'); this.say(`We hold ${n}.`, 'good', [e.x, e.y]); } else { A.ui('gone'); this.say(`They took ${n}.`, 'bad', [e.x, e.y]); } break; }
 			case 'pinned': if (e.o === me) { this.alert(e.x, e.y); this.say('Pinned! Flank it, or press R to run.', 'bad', [e.x, e.y]); } break;
 			case 'lost': if (e.o === me) { A.ui('lost'); this.alert(e.x, e.y); this.say(`${SQUADS[e.k].name} are gone. New people are being hired.`, 'bad', [e.x, e.y]); } break;
+			case 'ready': if (e.o === me) { const q = s._by.get(e.id); if (q) this.reply('set', q); } break;
+			case 'sprung': if (e.o === me) this.say('Ambush!', 'good', [e.x, e.y]); else { const v = s._by.get(e.fo); if (v && v.o === me) this.say('Walked into an ambush!', 'bad', [e.x, e.y]); } break;
+			case 'spilled': if (e.o === me) this.say('They broke the coffee urn.', 'bad', [e.x, e.y]); break;
 			case 'made': if (e.o === me && s.tick > 30) { A.ui('made'); this.say(`${SQUADS[e.k].name} ready.`); } break;
 			case 'grown': if (e.p === me && s.tick > 5) { A.ui('grown'); const t = DEPTS[this.P.dep].track[e.stage]; this.shout(`${t.name}!`, 'grow'); this.say(`Your office grew: ${t.name}.`, 'good'); } break;
 			case 'rank': if (e.o === me) A.ui('made'); break;
@@ -117,16 +121,40 @@ export class Game {
 	at(px, py) { const p = this.view.pick(px, py); return p ? [Math.max(0, Math.min(this.s.w * C - 1, Math.round(p.x * C))), Math.max(0, Math.min(this.s.h * C - 1, Math.round(p.z * C)))] : null; }
 	// where everybody would stand, from the same function the match uses
 	preview() {
-		this.pl = this.pa = null; const s = this.s, r = this.rdrag, us = this.mine(); if (!us.length || (this.mode && this.mode !== 'amove') || this.panelOn || this.drag || !(this.mouse.in || r)) return;
+		this.pl = this.pa = this.gh = null; if (this.mode === 'setup') return this.placing();
+		const s = this.s, r = this.rdrag, us = this.mine(); if (!us.length || (this.mode && this.mode !== 'amove') || this.panelOn || this.drag || !(this.mouse.in || r)) return;
 		if (!r && !this.mode && this.squadAt(this.mouse.x, this.mouse.y)) return;
 		const at = r ? r.at : this.at(this.mouse.x, this.mouse.y); if (!at) return; const f = this.dragF() ?? facing(s, this.team, ...at), key = `${at[0] >> 10},${at[1] >> 10},${f},${s.tick >> 2},${us.map((q) => q.id + '.' + q.m.length)}`;
 		if (key !== this._pk) { this._pk = key; const no = new Set(); this._pl = []; for (const [id, x, y] of layout(us.map((q) => q.id), ...at, f)) for (const o of plan(s, s._by.get(id), Math.trunc(x), Math.trunc(y), f, no)) { no.add(o.c); this._pl.push(o); } }
 		this.pl = this._pl; this.pf = f; this.pa = at;
 	}
+	// Setting something up: press where, drag to aim, let go. How far you drag chooses how wide a label gun's arc is.
+	setter() { const l = this.mine(canSet); return l.find((q) => !(q.scd > 0) && !(SQUADS[q.k].build && q.cd > 0)) || l[0]; }
+	aim() { // { q, x, y, f, w }
+		const q = this.setter(), p = this.place, to = this.at(this.mouse.x, this.mouse.y), at = p ? p.at : to; if (!q || !at) return null;
+		const pulled = p && Math.hypot(this.mouse.x - p.x, this.mouse.y - p.y) > 14 && to, d = pulled ? hyp(to[0] - at[0], to[1] - at[1]) * K : 0;
+		return { q, x: at[0], y: at[1], f: pulled ? atan2(to[1] - at[1], to[0] - at[0]) : SQUADS[q.k].build ? atan2(at[1] - q.y, at[0] - q.x) : facing(this.s, this.team, ...at), w: d && d < 3.5 ? 1 : d > 8 ? 2 : 0 };
+	}
+	placing() {
+		if (this.panelOn || !this.mouse.in) return; const a = this.aim(), s = this.s; if (!a) return; const Q = SQUADS[a.q.k]; this.gh = a; if (Q.build) return;
+		const key = `s${a.x >> 10},${a.y >> 10},${a.f},${s.tick >> 2},${a.q.id}`; if (key !== this._pk) { this._pk = key; this._pl = plan(s, a.q, a.x, a.y, a.f); }
+		this.pl = this._pl; this.pf = a.f; this.pa = [a.x, a.y];
+	}
+	ghost(M) {
+		const a = this.gh, s = this.s; if (!a) return; const Q = SQUADS[a.q.k], g = this.pl && this.pl[0], x = g && Q.gun ? midX(s, g.c) : a.x, y = g && Q.gun ? midY(s, g.c) : a.y;
+		if (Q.build) { for (const c of boxCells(s, a.x, a.y, a.f)) { const cx = (c % s.w) + 0.5, cz = Math.floor(c / s.w) + 0.5; M.quad(cx - 0.45, cz - 0.45, cx + 0.45, cz - 0.45, cx + 0.45, cz + 0.45, cx - 0.45, cz + 0.45, 0.05, COVER[1], 0.8); } const f = (a.f * Math.PI) / 128, c = Math.cos(f), w = Math.sin(f); M.line(x * K + c * 0.7, y * K + w * 0.7, x * K + c * 2, y * K + w * 2, 0.16, WHITE, 0.9); return; }
+		if (a.q.k === 'labelers') this.view.ghost(s, 'gun', x, y, a.f, WEAPONS.label.modes[a.w]); else if (Q.gun) this.view.ghost(s, 'tube', x, y, a.f, WEAPONS[Q.w]); else this.view.ghost(s, Q.set, ...anchor(s, a.q.t, x, y), a.f, SETUPS[Q.set]);
+	}
+	put() {
+		const a = this.aim(); this.place = null; this.setMode(null); if (!a) return;
+		if (SQUADS[a.q.k].set && a.q.scd > 0) { this.audio.ui('no'); return this.say(`Not yet: ${Math.ceil(a.q.scd / 10)} seconds.`); }
+		this.order({ k: 'setup', u: [a.q.id], x: a.x, y: a.y, f: a.f, w: a.w }); this.mark(a.x, a.y, 'move'); this.audio.ui('place'); this.reply('move', a.q); if (this.hints) this.hints.did('setup');
+	}
 	dragF() { const r = this.rdrag; if (!r || Math.hypot(this.mouse.x - r.x, this.mouse.y - r.y) < 16) return null; const to = this.at(this.mouse.x, this.mouse.y); return to ? atan2(to[1] - r.at[1], to[0] - r.at[0]) : null; }
 	floorMarks(M, T, dt) {
 		const s = this.s;
-		if (this.mode === 'special') { const q = this.special(), at = this.at(this.mouse.x, this.mouse.y); if (q && at) { const Q = SQUADS[q.k], x = at[0] * K, z = at[1] * K; if (Q.toss) { const S = SHELLS[Q.toss]; M.ring(q.x * K, q.y * K, S.range - 0.08, S.range, WHITE, 0.6, 0, 6.2832, 0.05, 60); M.ring(x, z, S.r * K - 0.12, S.r * K, HOT, 0.95); M.disc(x, z, S.r * K, HOT, 0.12, 0.25); } else { M.ring(q.x * K, q.y * K, BUILD[Q.build].reach - 0.08, BUILD[Q.build].reach, WHITE, 0.6, 0, 6.2832, 0.05, 60); const f = atan2(at[1] - q.y, at[0] - q.x); for (const c of boxCells(s, ...at, f)) { const cx = (c % s.w) + 0.5, cz = Math.floor(c / s.w) + 0.5; M.quad(cx - 0.45, cz - 0.45, cx + 0.45, cz - 0.45, cx + 0.45, cz + 0.45, cx - 0.45, cz + 0.45, 0.05, COVER[1], 0.7); } } } }
+		this.ghost(M);
+		if (this.mode === 'special') { const q = this.special(), at = this.at(this.mouse.x, this.mouse.y); if (q && at) { const Q = SQUADS[q.k], x = at[0] * K, z = at[1] * K; if (Q.toss) { const S = SHELLS[Q.toss]; M.ring(q.x * K, q.y * K, S.range - 0.08, S.range, WHITE, 0.6, 0, 6.2832, 0.05, 60); M.ring(x, z, S.r * K - 0.12, S.r * K, HOT, 0.95); M.disc(x, z, S.r * K, HOT, 0.12, 0.25); } } }
 		let n = 0; for (const m of this.marks) { m.t += dt; const L = m.k === 'ping' || m.k === 'alert' ? 2.4 : 0.55; if (m.t > L) continue; this.marks[n++] = m; const q = m.t / L, x = m.x * K, z = m.y * K, c = m.k === 'attack' ? [1, 0.12, 0.08] : m.k === 'move' ? COVER[2] : m.k === 'ping' ? COVER[1] : HOT; for (const o of [0, 0.35]) { const r = L > 1 ? ((q * 3 + o) % 1) * 2.6 : (1 - q) * (1.1 + o); M.ring(x, z, Math.max(0, r - 0.13), r, c, 1 - q); } }
 		this.marks.length = n;
 	}
@@ -143,14 +171,16 @@ export class Game {
 			g.fillStyle = sel ? '#fff' : '#10141fd9'; round(g, x - W / 2 - 2, y - 7, W + 4, 15, 4); g.fillStyle = col; round(g, x - W / 2, y - 5, W, 6, 2);
 			g.fillStyle = '#10141f'; const f = full(q); if (Q.wheels) { const h = strength(q) / 100; g.fillRect(x - W / 2 + W * h, y - 5, W * (1 - h), 6); } else for (let i = 0; i < f; i++) { const pw = W / f, h = q.m[i] ? q.m[i].hp / RULES.hp : 0; if (i) g.fillRect(x - W / 2 + pw * i - 0.7, y - 5, 1.4, 6); g.fillRect(x - W / 2 + pw * (i + h), y - 5, pw * (1 - h), 6); }
 			if (!Q.wheels) { g.fillStyle = '#2b3245'; g.fillRect(x - W / 2, y + 2.5, W, 3.5); g.fillStyle = pin === 2 ? '#ff5a20' : pin ? '#ffc21a' : '#e9dfb0'; g.fillRect(x - W / 2, y + 2.5, (W * q.sup) / 1000, 3.5); }
+			if (q.mend) { g.fillStyle = '#58e070'; g.fillRect(x + W / 2 - 9, y - 3.6, 8, 3); g.fillRect(x + W / 2 - 6.5, y - 6, 3, 8); }
 			const no = slot.get(q.id); if (no) { g.fillStyle = sel ? '#fff' : '#10141fd9'; round(g, x - W / 2 - 17, y - 7, 14, 15, 4); g.font = '800 11px system-ui,sans-serif'; g.fillStyle = sel ? '#10141f' : '#fff'; g.fillText(no, x - W / 2 - 10, y + 1); }
 			const cv = this.coverOf(s, q); if (cv) shield(g, x + W / 2 + 10, y, cv === 2 ? '#58e070' : '#ffd23a');
 			if (q.rank) text('★'.repeat(q.rank), x, y - 14, 11, '#ffd84a');
-			if (pin === 2) { g.fillStyle = blink ? '#ff5a20' : '#c93a0c'; round(g, x - 27, y + 10, 54, 15, 4); g.font = '900 11px system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText('PINNED', x, y + 18); } else if (q.st === 'flee') text('» RUNNING »', x, y + 16, 11, '#fff'); else if (q.gun && (q.gun.st === 1 || q.gun.st === 3)) text(q.gun.st === 1 ? 'setting up' : 'turning', x, y + 16, 11, '#d9e4ff', 700);
+			if (pin === 2) { g.fillStyle = blink ? '#ff5a20' : '#c93a0c'; round(g, x - 27, y + 10, 54, 15, 4); g.font = '900 11px system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText('PINNED', x, y + 18); } else if (q.st === 'flee') text('» RUNNING »', x, y + 16, 11, '#fff'); else if (q.gun && (q.gun.st === 1 || q.gun.st === 3)) text(q.gun.st === 1 ? 'setting up' : 'turning', x, y + 16, 11, '#d9e4ff', 700); else if (q.set) text(q.set.st === 1 ? 'setting up' : q.set.k === 'urn' ? 'coffee' : 'in ambush', x, y + 16, 11, q.set.st === 1 ? '#d9e4ff' : '#ffe27a', 700);
 			const b = this.bubbles.find((o) => o.id === q.id); if (b) { const a = Math.min(1, (1.7 - b.t) * 4), tw = (g.font = '600 12px system-ui,sans-serif', g.measureText(b.m).width); g.globalAlpha = Math.max(0, a); g.fillStyle = '#fffdf4'; round(g, x - tw / 2 - 8, y - 38, tw + 16, 20, 7); g.fillStyle = '#1b2030'; g.fillText(b.m, x, y - 27); g.globalAlpha = 1; }
 		}
 		this.bubbles = this.bubbles.filter((b) => (b.t += dt) < 1.7); this.words = this.words.filter((w) => (w.t += dt) < 1);
-		for (const w of this.words) { const [x, y] = V.project(w.x, 1.4 + w.t * 1.3, w.z), pop = w.t < 0.1 ? 1.5 - w.t * 5 : 1; g.globalAlpha = Math.min(1, (1 - w.t) * 3); text(w.text, x, y - 26, 16 * pop, { flank: '#ff7be0', pin: '#ff8a30', run: '#ffffff', rank: '#ffd84a' }[w.kind] || '#fff', 900); g.globalAlpha = 1; }
+		for (const w of this.words) { const [x, y] = V.project(w.x, 1.4 + w.t * 1.3, w.z), pop = w.t < 0.1 ? 1.5 - w.t * 5 : 1; g.globalAlpha = Math.min(1, (1 - w.t) * 3); text(w.text, x, y - (w.kind === 'set' ? 52 : 26), 16 * pop, { flank: '#ff7be0', pin: '#ff8a30', run: '#ffffff', set: '#9dffb0', rank: '#ffd84a' }[w.kind] || '#fff', 900); g.globalAlpha = 1; }
+		if (this.gh && this.gh.q.k === 'labelers' && this.place) text(['Normal', 'Wide and short', 'Narrow and long'][this.gh.w], this.mouse.x, this.mouse.y - 22, 14, '#ffe27a');
 		if (this.drag && Math.hypot(this.mouse.x - this.drag.x, this.mouse.y - this.drag.y) > 6) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.fillStyle = '#ffffff22'; const a = [this.drag.x, this.drag.y, this.mouse.x - this.drag.x, this.mouse.y - this.drag.y]; g.fillRect(...a); g.strokeRect(...a); }
 	}
 	coverOf(s, q) { // against the nearest enemy who could shoot; 0 when nobody is near
@@ -158,7 +188,8 @@ export class Game {
 		let n = 0; for (const m of q.m) n += coverAt(s, m.x >> 10, m.y >> 10, e ? atan2(e.y - m.y, e.x - m.x) : q.f); return n >= q.m.length * 1.4 ? 2 : n >= q.m.length * 0.6 ? 1 : 0;
 	}
 	minimap() {
-		const c = this.mini, g = c.getContext('2d'), s = this.s, k = c.width / s.w / C; g.drawImage(this.mb, 0, 0, c.width, c.height);
+		const c = this.mini, g = c.getContext('2d'), s = this.s, k = c.width / s.w / C; g.drawImage(this.mb, 0, 0, c.width, c.height); const R = MAPS[s.map].rects, z = c.width / s.w;
+		s.points.forEach((P, i) => { const r = R[i]; if (P.own >= 0 && r) { g.fillStyle = TEAMS[P.own].color + '55'; g.fillRect(r[0] * z, r[1] * z, r[2] * z, r[3] * z); } });
 		for (const P of s.points) { g.beginPath(); g.arc(P.x * k, P.y * k, 9, 0, 7); g.fillStyle = P.own < 0 ? '#c8cfdb66' : TEAMS[P.own].color + 'aa'; g.fill(); g.font = '800 11px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(P.name, P.x * k, P.y * k + 0.5); }
 		for (const q of s.squads) { g.fillStyle = TEAMS[q.t].color; g.strokeStyle = q.o === this.me ? '#fff' : '#10141f'; g.lineWidth = 1.5; g.beginPath(); g.arc(q.x * k, q.y * k, 3.6, 0, 7); g.fill(); g.stroke(); }
 		for (const m of this.marks) if (m.k === 'ping' || m.k === 'alert') { g.strokeStyle = '#ffd23a'; g.lineWidth = 2; g.beginPath(); g.arc(m.x * k, m.y * k, 5 + ((m.t * 14) % 12), 0, 7); g.stroke(); }
@@ -170,13 +201,14 @@ export class Game {
 		const on = (t, e, f, o) => { t.addEventListener(e, f, o); this.off.push(() => t.removeEventListener(e, f, o)); }, c = this.over, m = this.mouse;
 		on(window, 'resize', () => this.size()); this.size(); on(c, 'contextmenu', (e) => e.preventDefault());
 		on(document, 'mousemove', (e) => { m.x = e.clientX; m.y = e.clientY; m.in = true; m.free = e.target === c; if (this.pan) { const L = this.view.look, k = L.d / 620; L.x -= e.movementX * k; L.z -= e.movementY * k * 1.25; } });
-		on(document, 'mouseleave', () => { m.in = false; }); on(window, 'blur', () => { this.keys.clear(); this.drag = this.rdrag = this.pan = null; });
+		on(document, 'mouseleave', () => { m.in = false; }); on(window, 'blur', () => { this.keys.clear(); this.drag = this.rdrag = this.pan = this.place = null; });
 		on(c, 'mousedown', (e) => {
 			m.x = e.clientX; m.y = e.clientY; m.in = true; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (this.panelOn) return this.closePanel();
-			if (e.button === 1) { e.preventDefault(); this.pan = true; } else if (e.button === 0) { if (this.mode) this.modeClick(e); else this.drag = { x: e.clientX, y: e.clientY }; } else if (e.button === 2) { if (this.mode && this.mode !== 'amove') return this.setMode(null); const at = this.at(e.clientX, e.clientY); if (at) this.rdrag = { x: e.clientX, y: e.clientY, at }; }
+			if (e.button === 1) { e.preventDefault(); this.pan = true; } else if (e.button === 0) { if (this.mode === 'setup') { const at = this.at(e.clientX, e.clientY); if (at) this.place = { at, x: e.clientX, y: e.clientY }; } else if (this.mode) this.modeClick(e); else this.drag = { x: e.clientX, y: e.clientY }; } else if (e.button === 2) { if (this.mode && this.mode !== 'amove') { this.place = null; return this.setMode(null); } const at = this.at(e.clientX, e.clientY); if (at) this.rdrag = { x: e.clientX, y: e.clientY, at }; }
 		});
 		on(window, 'mouseup', (e) => {
 			m.x = e.clientX; m.y = e.clientY; if (e.button === 1) this.pan = null;
+			if (e.button === 0 && this.place) this.put();
 			if (e.button === 0 && this.drag) { const d = this.drag; this.drag = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) this.boxSelect(d.x, d.y, e.clientX, e.clientY, e.shiftKey); else this.click(e); }
 			if (e.button === 2 && this.rdrag) { const r = this.rdrag, f = this.dragF(); this.rdrag = null; this.command(r, f); }
 		});
@@ -191,21 +223,21 @@ export class Game {
 	click(e) { const q = this.squadAt(e.clientX, e.clientY), now = performance.now(), dbl = this.lc && now - this.lc < 320; this.lc = now; if (!q || q.o !== this.me) { if (!e.shiftKey) this.select([]); return; } if (dbl) return this.select(this.s.squads.filter((o) => o.o === this.me && o.k === q.k)); if (e.shiftKey && this.sel.has(q.id)) { this.sel.delete(q.id); return; } this.select([q], e.shiftKey); }
 	boxSelect(x1, y1, x2, y2, add) { const a = Math.min(x1, x2), b = Math.max(x1, x2), c = Math.min(y1, y2), d = Math.max(y1, y2); this.select(this.s.squads.filter((q) => q.o === this.me && q.m.some((m) => { const [x, y] = this.view.project(m.x * K, 0.4, m.y * K); return x >= a && x <= b && y >= c && y <= d; })), add); }
 	pickSlot(i, add) { const q = this.mySquads()[i]; if (!q) return this.audio.ui('no'); const now = performance.now(); if (this.ls === i && now - this.lst < 380) this.jump(q.x, q.y); this.ls = i; this.lst = now; this.select([q], add); }
-	reply(kind, q) { this.audio.voice(kind, q.k); const now = performance.now(); if (now - (this.spoke || 0) < 900) return; this.spoke = now; const L = kind === 'flee' ? SAY.flee : SAY[kind][q.k]; this.bubbles = this.bubbles.filter((b) => b.id !== q.id); this.bubbles.push({ id: q.id, m: L[Math.floor(Math.random() * L.length)], t: 0 }); }
+	reply(kind, q) { this.audio.voice(kind, q.k); const now = performance.now(); if (now - (this.spoke || 0) < 900) return; this.spoke = now; const L = kind === 'flee' ? SAY.flee : SAY[kind][q.k] || SAY.move[q.k]; this.bubbles = this.bubbles.filter((b) => b.id !== q.id); this.bubbles.push({ id: q.id, m: L[Math.floor(Math.random() * L.length)], t: 0 }); }
 	mark(x, y, k) { this.marks.push({ x, y, k, t: 0 }); }
 	command(r, f) {
 		const us = this.mine(); if (!us.length) return; const [x, y] = r.at, u = us.map((q) => q.id), t = this.squadAt(r.x, r.y), kind = this.mode === 'amove' ? 'amove' : 'move';
 		if (t && t.t !== this.team && !this.mode) { this.order({ k: 'attack', u, id: t.id }); this.mark(t.x, t.y, 'attack'); this.audio.ui('attack'); this.reply('attack', us[0]); return; }
-		const own = f !== null && us.length === 1 && us[0].gun && hyp(us[0].x - x, us[0].y - y) < 2200;
+		const own = f !== null && us.length === 1 && (us[0].gun || (us[0].set && us[0].set.k === 'ambush')) && hyp(us[0].x - x, us[0].y - y) < 2200;
 		if (own) this.order({ k: 'face', u, f }); else this.order({ k: kind, u, x, y, f: f ?? facing(this.s, this.team, x, y) });
 		this.mark(x, y, kind === 'amove' ? 'attack' : 'move'); this.audio.ui(kind === 'amove' ? 'attack' : 'move'); this.reply(kind === 'amove' ? 'attack' : 'move', us[0]); this.setMode(null); if (this.hints) this.hints.did(own ? 'face' : 'move');
 	}
-	special() { return this.mine((q) => SQUADS[q.k].toss || SQUADS[q.k].build).sort((a, b) => a.cd - b.cd)[0]; }
-	setMode(m) { this.mode = m; set(this.tip, m === 'amove' ? 'Click where to advance. They stop and fight what they meet.' : m === 'special' ? (SQUADS[this.special().k].toss ? 'Click where to throw the coffee.' : 'Click where to put up boxes.') : m === 'flag' ? 'Click where new squads should gather.' : ''); cls(this.tip, 'on', !!m); this.over.style.cursor = m ? 'crosshair' : ''; }
+	special() { return this.mine((q) => SQUADS[q.k].toss).sort((a, b) => a.cd - b.cd)[0]; }
+	setMode(m) { this.mode = m; set(this.tip, m === 'amove' ? 'Click where to advance. They stop and fight what they meet.' : m === 'special' ? 'Click where to throw the coffee.' : m === 'setup' ? { labelers: 'Press where the gun goes and drag to aim. A short drag makes a wide arc, a long drag a narrow one.', mortar: 'Press where the mortar goes and drag to face.', closers: 'Press where they hide and drag to aim. They hold fire until somebody is close.', baristas: 'Press where the urn goes. It heals friends close by.', handymen: 'Press where the boxes go and drag towards the enemy.' }[this.setter().k] : m === 'flag' ? 'Click where new squads should gather.' : ''); cls(this.tip, 'on', !!m); this.over.style.cursor = m ? 'crosshair' : ''; }
 	modeClick(e) {
 		const at = this.at(e.clientX, e.clientY), m = this.mode; if (!at) return; const [x, y] = at;
 		if (m === 'amove') return this.command({ x: -99, y: -99, at }, null);
-		if (m === 'flag') { this.order({ k: 'rally', x, y }); this.audio.ui('move'); } else if (m === 'special') { const q = this.special(); if (q) { this.order({ k: SQUADS[q.k].toss ? 'toss' : 'build', u: [q.id], x, y, f: atan2(y - q.y, x - q.x) }); this.audio.ui('attack'); this.reply('attack', q); } }
+		if (m === 'flag') { this.order({ k: 'rally', x, y }); this.audio.ui('move'); } else if (m === 'special') { const q = this.special(); if (q) { this.order({ k: 'toss', u: [q.id], x, y, f: atan2(y - q.y, x - q.x) }); this.audio.ui('attack'); this.reply('attack', q); } }
 		this.mark(x, y, m === 'flag' ? 'move' : 'attack'); this.setMode(null);
 	}
 	key(e) {
@@ -215,14 +247,15 @@ export class Game {
 		switch (k) {
 			case 'KeyR': { const l = us.filter((q) => !atHome(this.s, q)); if (!l.length) return this.audio.ui('no'); this.order({ k: 'flee', u: l.map((q) => q.id) }); this.audio.ui('flee'); this.reply('flee', l[0]); for (const q of l) this.mark(q.x, q.y, 'alert'); if (this.hints) this.hints.did('flee'); break; }
 			case 'KeyA': if (u.length) this.setMode('amove'); break; case 'KeyS': if (u.length) { this.order({ k: 'stop', u }); this.audio.ui('click'); } break;
-			case 'KeyG': { const q = this.special(); if (!q) this.audio.ui('no'); else this.setMode('special'); break; }
+			case 'KeyE': if (this.setter()) { this.place = null; this.setMode('setup'); } else this.audio.ui('no'); break;
+			case 'KeyG': { const q = this.special(); if (!q) { if (this.setter()) this.setMode('setup'); else this.audio.ui('no'); } else if (q.set) { this.audio.ui('no'); this.say('Not while they run the urn. Move them first.'); } else this.setMode('special'); break; }
 			case 'KeyF': if (this.P) this.setMode('flag'); break; case 'KeyQ': this.select(this.s.squads.filter((q) => q.o === this.me)); break;
 			case 'Space': { const a = this.alerts.pop(); if (a) this.jump(...a); else if (us[0]) this.jump(us[0].x, us[0].y); break; }
 			case 'KeyM': this.prefs.mute = !this.prefs.mute; this.audio.volumes(); this.app.store.save(); this.say(this.prefs.mute ? 'Sound off.' : 'Sound on.'); break;
 			case 'KeyP': if (this.room && this.room.isHost) this.room.pause(!this.ss.paused); break;
 			case 'KeyV': { const at = this.at(this.mouse.x, this.mouse.y); if (at) this.order({ k: 'ping', x: at[0], y: at[1] }); break; }
 			case 'Enter': cls(this.chatIn, 'on', true); this.chatIn.focus(); break;
-			case 'Escape': if (this.panelOn) this.closePanel(); else if (this.mode) this.setMode(null); else if (this.sel.size) this.select([]); else this.menu(); break;
+			case 'Escape': if (this.panelOn) this.closePanel(); else if (this.mode) { this.place = null; this.setMode(null); } else if (this.sel.size) this.select([]); else this.menu(); break;
 		}
 	}
 	menu() { this.openPanel(el('h2', {}, 'Menu'), this.app.settingsBox(), this.app.keysBox(), el('div.row', {}, this.app.btn('Back to the match', () => this.closePanel(), '.go'), this.app.btn('Leave the match', () => this.app.leave()))); }

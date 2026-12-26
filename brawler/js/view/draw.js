@@ -1,6 +1,7 @@
 // Draws one frame of the simulation. Reads the state, changes nothing.
-import { G, P, E, T, ST, SC, MODE, NP, NE, pb, eb, B } from '../sim/core.js';
-import { MOVES, FIGHTERS } from '../sim/moves.js';
+import { G, P, E, T, ST, SC, FULL, MODE, NP, NE, pb, eb, B } from '../sim/core.js';
+import { MOVES, FIGHTERS, allMoves } from '../sim/moves.js';
+import { reach } from './reach.js';
 import { ENEMIES, ELITES, PROPS, SHOTS, PICKS, EK } from '../sim/things.js';
 import { HAZ, FLG } from '../sim/body.js';
 import { roomOf, themeOf } from '../sim/flow.js';
@@ -27,7 +28,7 @@ export class View {
 		for (let i = 0; i < NP; i++) if (s[pb(i)]) this.ready(s[pb(i) + P.ch], s[pb(i) + P.skin]);
 		const ids = new Set(); (q.waves || []).forEach((w) => w.split(',').forEach((x) => ids.add(x.trim().split(' ')[0]))); (q.boss || '').split(',').forEach((x) => x && ids.add(x)); for (const id of ids) if (HUMAN(id)) prebake(foeLookOf(id, 0), ENEMIES[EK[id]].moves);
 	}
-	ready(ch, skin) { const k = 'r' + ch + '_' + skin; if (!flook.has(k)) { flook.set(k, 1); prebake(lookOf(ch, skin), Object.values(FIGHTERS[ch].moves)); } }
+	ready(ch, skin) { const k = 'r' + ch + '_' + skin; if (!flook.has(k)) { flook.set(k, 1); prebake(lookOf(ch, skin), allMoves(ch)); } }
 	events(list, s, names = []) { for (const e of list) this.fx.event(e, s, names); }
 
 	// A guess about a friend was wrong: slide them to where they really are instead of teleporting.
@@ -42,7 +43,7 @@ export class View {
 			case ST.hurt: return (s[e + E.sn] ^ n) & 1 ? 'hurt1' : 'hurt2';
 			case ST.air: if (s[e + E.fl] & FLG.safe) return 'jumpdn'; return s[e + E.vy] > 280 ? 'air0' : s[e + E.vy] > -160 ? 'air1' : 'air2';
 			case ST.down: return 'down'; case ST.ko: return 'ko'; case ST.getup: return f < 8 ? 'getup' : 'land'; case ST.block: return 'block';
-			case ST.dodge: return 'ball:l:' + ((f >> 2) & 3); case ST.hold: return 'hold'; case ST.held: return s[e + E.y] > 256 * 14 ? 'air1' : 'held:' + ((t >> 2) & 7) + ':8';
+			case ST.dodge: { const D = type === T.fighter ? FIGHTERS[s[e + E.k]].dash : 0, air = s[e + E.ad] && s[e + E.y] > 0; return air ? 'flykick:p' : !D || D.an === 'ball' ? 'ball:l:' + ((f >> 2) & 3) : D.an + ':h'; } case ST.hold: return 'hold'; case ST.held: return s[e + E.y] > 256 * 14 ? 'air1' : 'held:' + ((t >> 2) & 7) + ':8';
 			case ST.dizzy: return 'dizzy:' + ((t >> 3) & 7) + ':8'; case ST.revive: return 'revive'; case ST.search: return 'search'; case ST.land: return 'land'; case ST.spawn: return 'spawn';
 			case ST.taunt: return type === T.enemy ? 'skill:' + ((t >> 2) & 7) + ':8' : 'taunt'; case ST.win: return 'win:' + ((t >> 3) & 3) + ':4'; case ST.ride: return 'ride:h'; case ST.flee: return 'flee:' + (Math.floor(m.ph / 2 * 8) & 7) + ':8';
 		}
@@ -61,9 +62,10 @@ export class View {
 		if (i >= 0) this.ring(x, sy, i, st);
 		const blink = s[e + E.iv] > 14 && st !== ST.attack && st !== ST.dodge && this.t & 4; if (blink && !o.calm) g.globalAlpha = 0.45;
 		if (el) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.blit(sp, x + a, y + b, fc, 2, this.t & 8 ? ELCOL[el] : '#ffffff');
-		if (i >= 0 && s[pb(i) + P.meter] >= 1000 && this.t & 8) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.blit(sp, x + a, y + b, fc, 2, PCOL[i]);
+		if (i >= 0 && s[pb(i) + P.meter] >= FULL && this.t & 8) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.blit(sp, x + a, y + b, fc, 2, PCOL[i]);
 		if (st === ST.dodge && !o.calm) { g.globalAlpha = 0.3; this.blit(sp, x - (s[e + E.vx] >> 6), y, fc, 2, i >= 0 ? PCOL[i] : '#fff'); g.globalAlpha = 1; }
 		const white = hs > 0 && hurt && (o.calm ? false : hs > 3) && m.show > 116; this.blit(sp, x, y, fc, white ? 1 : 0);
+		if (st === ST.attack) { const l = MOVES[s[e + E.mv]] && reach(MOVES[s[e + E.mv]], s[e + E.f], this.t); if (l) for (const [a, b, w, h, c] of l) { g.fillStyle = c; g.fillRect(fc >= 0 ? x + a : x - a - w + 1, y - b, w, h); } }
 		const tint = s[e + E.sl] > 0 ? '#80d0ff' : s[e + E.br] > 0 ? '#ff7020' : s[e + E.sh] > 0 && this.t & 2 ? '#c0f8ff' : s[e + E.wt] > 0 ? '#3080e0' : s[e + E.bf] > 0 && this.t & 8 ? '#ffd040' : ''; if (tint) { g.globalAlpha = s[e + E.wt] > 0 && !s[e + E.sl] ? 0.2 : 0.38; this.blit(sp, x, y, fc, 2, tint); } g.globalAlpha = 1;
 		if (s[e + E.br] > 0 && this.t % 5 === 0) this.fx.add({ k: 'fire', x: x + cam + Math.random() * 20 - 10, y: (s[e + E.y] >> 8) + Math.random() * 40, z: s[e + E.z] >> 8, l: 16, s: 0.7 }); if (s[e + E.wt] > 0 && this.t % 11 === 0) this.fx.add({ k: 'sweat', x: x + cam + Math.random() * 20 - 10, y: (s[e + E.y] >> 8) + 30, z: s[e + E.z] >> 8, l: 16, g: 0.1, c: '#80c8f0' });
 		if (item && item.lift === 2 && i >= 0) { const a = propArt(item.id, 0); g.drawImage(a.c, x - a.ox + (st === ST.attack ? fc * 14 : 0), y - (st === ST.attack ? 40 : (sp.head || 50) + 14) - a.oy); }
@@ -135,7 +137,7 @@ export class View {
 		for (const [, n, e, t] of list) {
 			if (t === T.fighter || t === T.enemy) this.body(s, n, e, cam, o); else if (t === T.prop) this.prop(s, e, cam); else if (t === T.hazard) this.hazTall(s, e, cam);
 			else if (t === T.pick) { const k = PICKS[s[e + E.k]], x = Math.round(s[e + E.x] / 256) - cam, z = Math.round(FLOOR0 + s[e + E.z] / 256), y = z - (s[e + E.y] >> 8) - (k.id === 'envelope' ? 4 + Math.round(Math.sin(this.t / 10) * 2) : 0); if (s[e + E.f] > 700 && s[e + E.k] < 2 && this.t & 4) continue; const a = pickArt(k.id, k.id === 'coin' ? ((this.t + e) >> 2) & 3 : 0); this.ell(x, z, 8, 2, '#15101c', 0.35); if (k.id === 'envelope') { g.globalAlpha = 0.25; g.fillStyle = '#ffe080'; for (let i = 0; i < 60; i += 1) g.fillRect(x - 12 + (i >> 3), z - i, 24 - (i >> 2), 1); g.globalAlpha = 1; } g.drawImage(a.c, x - a.ox, y - a.oy); }
-			else if (t === T.shot) { const x = Math.round(s[e + E.x] / 256) - cam, z = Math.round(FLOOR0 + s[e + E.z] / 256), y = z - (s[e + E.y] >> 8), q = SHOTS[s[e + E.k]]; this.ell(x, z, 7, 2, '#15101c', 0.3); const a = s[e + E.a1] ? propArt(PROPS[s[e + E.a1] - 1].id, 0) : shotArt(q.id); if (q.cloud) g.globalAlpha = 0.6; if (s[e + E.a1] || ['frog', 'duck', 'parcel', 'crate', 'gavel', 'bomb', 'bucket'].includes(q.id)) { g.save(); g.translate(x, y - (s[e + E.a1] ? 10 : 6)); g.scale(s[e + E.fc] || 1, 1); g.rotate((Math.floor(s[e + E.f] / 4) * Math.PI) / (q.id === 'frog' ? 40 : 4)); g.drawImage(a.c, -Math.round(a.w / 2), -Math.round(a.h / 2)); g.restore(); } else this.blit(a, x, y, s[e + E.fc]); g.globalAlpha = 1; }
+			else if (t === T.shot) { const x = Math.round(s[e + E.x] / 256) - cam, z = Math.round(FLOOR0 + s[e + E.z] / 256), y = z - (s[e + E.y] >> 8), q = SHOTS[s[e + E.k]]; this.ell(x, z, 7, 2, '#15101c', 0.3); const a = s[e + E.a1] ? propArt(PROPS[s[e + E.a1] - 1].id, 0) : shotArt(q.art || q.id); if (q.cloud) g.globalAlpha = 0.6; if (s[e + E.a1] || ['frog', 'duck', 'parcel', 'crate', 'gavel', 'bomb', 'bucket'].includes(q.art || q.id)) { g.save(); g.translate(x, y - (s[e + E.a1] ? 10 : 6)); g.scale((s[e + E.fc] || 1) * (q.size || 1), q.size || 1); g.rotate((Math.floor(s[e + E.f] / 4) * Math.PI) / (q.id === 'frog' ? 40 : 4)); g.drawImage(a.c, -Math.round(a.w / 2), -Math.round(a.h / 2)); g.restore(); } else if (q.size) g.drawImage(a.c, Math.round(x - (a.w * q.size) / 2), Math.round(y - (a.h * q.size) / 2), Math.round(a.w * q.size), Math.round(a.h * q.size)); else this.blit(a, x, y, s[e + E.fc]); g.globalAlpha = 1; }
 		}
 		this.fx.draw(g, cam); drawFront(g, this.room, cam); if (o.boxes) this.boxes(s, cam);
 		if (this.fx.flash > 0) { g.fillStyle = 'rgba(255,250,230,0.28)'; g.fillRect(0, -10, W, H + 20); }

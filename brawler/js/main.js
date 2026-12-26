@@ -12,7 +12,7 @@ import { settings, locker, saveLocker, me, saveMe, loadRun, saveRun, best, saveB
 import * as screens from './ui/screens.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#game'), ui = $('#ui');
-export const app = { phase: 'title', room: null, session: null, menu: null, settings, locker, me, msg: '', earned: 0, lastMove: 0, dmg: 0, boxes: false, query: new URLSearchParams(location.search), step: 0 };
+export const app = { phase: 'title', room: null, session: null, menu: null, settings, locker, me, msg: '', earned: 0, lastMove: 0, dmg: 0, inputs: [], boxes: false, query: new URLSearchParams(location.search), step: 0 };
 const view = (app.view = new View(canvas)), audio = (app.audio = new Audio(settings)), input = (app.input = new Input(settings.binds));
 
 function fit() { // whole device pixels, always
@@ -72,9 +72,11 @@ let demo = null; function demoTick(now) { if (!demo || demo.state[G.tick] > 60 *
 
 let frames = 0, fpsAt = 0; app.fps = 60; app.cost = 0;
 function pump(now) { const s = app.session; if (!s) return; s.paused = !!app.menu && app.alone() && !app.stepping; if (app.stepping) { s.paused = true; if (app.step > 0) { app.step--; s.advance(); } } s.pump(now); if (app.room?.isHost && (app.tidy = (app.tidy || 0) + 1) % 20 === 0) app.room.usher(); if (app.session) book(app.session, app.session.state); }
+// The training room shows what the hands did: how long, which way, which buttons.
+function watchHands(st, i) { if (st[G.mode] !== MODE.train) return null; const v = st[pb(i) + P.inp], t = st[G.tick], l = app.inputs, q = l[l.length - 1]; if (q && t < q.t) { l.length = 0; app.lastMove = app.dmg = 0; } if (!l.length || q.v !== v) { if (l.length) q.n = t - q.t; l.push({ v, t, n: 1 }); if (l.length > 11) l.shift(); } else q.n = t - q.t + 1; return l; }
 function frame(now) {
 	requestAnimationFrame(frame); now = performance.now(); const a = now; let st = null, o;
-	if (app.phase === 'game' && app.session) { pump(now); if (app.session) { st = app.session.state; const mine = app.room.mine.length ? app.room.mine : [0]; menuButton(st); o = { seats: mine, names: app.names(), label: (i, act) => input.label(app.dev(i), act), net: app.room.online ? app.session.q : null, calm: settings.calm, shake: settings.shake / 100, boxes: app.boxes, lastMove: app.lastMove, dmg: app.dmg, earned: app.earned, bake: 3 }; } }
+	if (app.phase === 'game' && app.session) { pump(now); if (app.session) { st = app.session.state; const mine = app.room.mine.length ? app.room.mine : [0]; menuButton(st); o = { seats: mine, names: app.names(), label: (i, act) => input.label(app.dev(i), act), net: app.room.online ? app.session.q : null, calm: settings.calm, shake: settings.shake / 100, boxes: app.boxes, lastMove: app.lastMove, dmg: app.dmg, inputs: watchHands(st, mine[0]), earned: app.earned, bake: 3 }; } }
 	else if (app.phase === 'title') { demoTick(now); st = demo.state; o = { seats: [], calm: true, shake: 0, hideTags: true, bake: 3 }; }
 	view.fx.numbers = settings.numbers; const steps = st ? view.due(now) : 0; if (st && steps) { o.steps = steps; view.frame(st, o); if (app.phase === 'title') { view.g.fillStyle = 'rgba(18,10,20,0.25)'; view.g.fillRect(0, 0, 640, 360); } if (st[G.scene] === SC.story && st[G.wtime] % 5 === 1 && !app.menu) audio.talk(st[G.line]); }
 	screens.animate(now); screens.padNav(); audio.mood(app.phase === 'game' ? st : null); app.cost = app.cost * 0.95 + (performance.now() - a) * 0.05; frames++; if (now - fpsAt > 1000) { app.fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; }

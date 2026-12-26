@@ -1,11 +1,12 @@
 // Computer players. They live inside the match, see what everybody sees, and give the same orders a person can.
 // Each squad thinks about once a second: run, dodge, throw, go round a gun, get behind something, or take a point.
 import { C, hyp, atan2, turn, cos, sin, rnd } from './math.js';
-import { order, plan, strength, moving, atHome, danger, held, boxCells } from './sim.js';
+import { order, plan, strength, moving, atHome, danger, held, boxCells, restRoom } from './sim.js';
 import { coverAt, los } from './cover.js';
-import { gunSees } from './combat.js';
+import { gunSees, span } from './combat.js';
 import { distances, open, nearest } from './path.js';
-import { SQUADS, WEAPONS, SHELLS } from '../data/rules.js';
+import { SQUADS, WEAPONS, SHELLS, SETUPS } from '../data/rules.js';
+import { MAPS } from '../data/map.js';
 import { AI, WORTH } from '../data/ai.js';
 
 const power = (q) => Math.floor((strength(q) * WORTH[q.k] * (100 + q.rank * 15)) / 10000);
@@ -16,9 +17,11 @@ export function think(s, p) {
 	const M = p.mem;
 	M.goal ??= {}; M.at ??= {}; M.bold ??= rnd(s, 30);
 	for (const q of s.squads) if (q.o === p.i && (s.tick + q.id * 3) % 10 === 0) mind(s, p, q, M);
-	if (s.tick % 100 === 0) for (const m of [M.goal, M.at]) for (const k in m) if (!s._by.has(+k)) delete m[k];
+	if (s.tick % 100 === 0) for (const m of [M.goal, M.at, M.post || {}, M.till || {}]) for (const k in m) if (!s._by.has(+k)) delete m[k];
 }
 const did = (s, M, q, wait) => { M.at[q.id] = s.tick + wait; };
+const health = (q) => { let h = 0; for (const m of q.m) h += m.hp; return Math.floor((h * 100) / ((SQUADS[q.k].hp || 80) * q.m.length)); }; // of the people who are left
+const hurtNear = (s, q, v) => s.squads.some((o) => o.t === q.t && o.st !== 'flee' && dist(o, q) < SETUPS.urn.r * C && o.m.length && health(o) < v && !atHome(s, o));
 const free = (s, M, q) => (M.at[q.id] || 0) <= s.tick;
 
 function mind(s, p, q, M) {
@@ -33,12 +36,29 @@ function mind(s, p, q, M) {
 	const close = foes.filter(([e, d]) => d < 11 * C && los(s, q.x, q.y, e.x, e.y));
 	const ours = power(q) + pals.reduce((n, [e, d]) => n + (d < 10 * C ? power(e) : 0), 0), theirs = close.reduce((n, [e]) => n + power(e), 0), hot = q.hot < 20;
 	const guns = foes.filter(([e, d]) => e.k === 'labelers' && e.gun.st >= 1 && d < 15 * C && e.pin < 2).map(([e]) => e);
-	const inArc = guns.find((g) => g.gun.st === 2 && gunSees(g, q.x, q.y) && dist(g, q) < 13 * C && los(s, g.x, g.y, q.x, q.y));
+	const inArc = guns.find((g) => g.gun.st === 2 && gunSees(g, q.x, q.y) && dist(g, q) < span(g).range * C && los(s, g.x, g.y, q.x, q.y));
 
 	// 1. know when to run
 	const out = K.wheels ? str < AI.runCart : str < AI.run || (q.pin === 2 && str < AI.runPinned && theirs > 0) || (hot && theirs * 100 > ours * AI.outgunned && str < 80);
 	if (out && (hot || foes.length)) return go({ k: 'flee' });
 	if (out && str < AI.run) return go({ k: 'flee' });
+	// something set up: stay with it while it is of use
+	if (q.set) {
+		if (q.set.k === 'ambush' && !hot && (foes.length || (M.till?.[q.id] || 0) > s.tick) && q.pin < 2) return;
+		if (q.set.k === 'urn' && !(hot && close.length && theirs * 10 > ours * 12) && (hurtNear(s, q, 96) || (M.till?.[q.id] || 0) > s.tick)) return;
+	} else if (K.set && q.scd === 0 && !hot && !close.length && !atHome(s, q) && free(s, M, q)) {
+		const wait = (f) => { (M.till ??= {})[q.id] = s.tick + (K.set === 'urn' ? 80 : AI.wait); did(s, M, q, 40); return go({ k: 'setup', x: q.x, y: q.y, f }); };
+		const f = foes.length ? atan2(foes[0][0].y - q.y, foes[0][0].x - q.x) : q.f, g = M.goal[q.id], P = s.points[g];
+		if (K.set === 'urn' && hurtNear(s, q, AI.urnFor) && (!foes.length || foes[0][1] > 8 * C)) return wait(f);
+		if (K.set === 'ambush' && P && P.own === q.t && dist(q, P) < 3 * C && !moving(q) && foes.some(([e, d]) => d > 6 * C && moving(e)) && foes[0][1] > 6 * C && health(q) > 40) return wait(threat(s, q.t, P));
+	}
+	// a breather in a room we hold, when it is quiet and most people are still there
+	if (!close.length && q.hot > 30 && health(q) < AI.rested && q.m.length * 5 >= K.n * 3 && !atHome(s, q)) {
+		if (restRoom(s, q) >= 0) { if (!s.points.some((P) => P.own === q.t && P.war)) return; } else if (health(q) < AI.tired && free(s, M, q)) {
+			let P = null, bd = 16 * C; for (const o of s.points) if (o.own === q.t && !o.war && !o.cap) { const d = dist(q, o); if (d < bd) { bd = d; P = o; } }
+			if (P) { did(s, M, q, 40); return go({ k: 'move', x: P.x, y: P.y, f: threat(s, q.t, P), safe: 1 }); }
+		}
+	}
 	if (q.gun && close.length && hot && close[0][1] < 5 * C && !gunSees(q, close[0][0].x, close[0][0].y) && str < 45) return go({ k: 'flee' });
 
 	// 2. something is about to land here
@@ -47,7 +67,7 @@ function mind(s, p, q, M) {
 		if (open(s, q.t, cellAt(s, x, y))) { did(s, M, q, 25); return go({ k: 'move', x, y, f: q.f }); }
 	}
 	// 3. throw, build
-	if (K.toss && q.cd === 0 && q.pin < 2) {
+	if (K.toss && !q.set && q.cd === 0 && q.pin < 2) {
 		const S = SHELLS[K.toss], t = foes.find(([e, d]) => d < (S.range + 2) * C && !moving(e) && (e.gun || inCover(s, e, q) || e.pin === 2) && los(s, q.x, q.y, e.x, e.y));
 		if (t && free(s, M, q)) { did(s, M, q, 25); return go({ k: 'toss', x: t[0].x, y: t[0].y }); }
 	}
@@ -92,6 +112,13 @@ function mind(s, p, q, M) {
 	const far = dist(q, P), f = threat(s, q.t, P), back = q.gun ? (q.k === 'mortar' ? 8 : 1) : 0;
 	let x = P.x - cos(f) * back, y = P.y - sin(f) * back;
 	if (back) { const n = nearest(s, q.t, x >> 10, y >> 10); if (n < 0 || !los(s, P.x, P.y, (n % s.w) * C + 512, Math.floor(n / s.w) * C + 512)) { x = P.x; y = P.y; } }
+	// a gun does not stand in the circle when somebody else can: it takes a good place in the room
+	const post = q.k === 'labelers' && (P.own === q.t || s.squads.some((e) => e !== q && e.t === q.t && !e.gun && e.st !== 'flee' && dist(e, P) < 6 * C)) ? gunPost(s, q, i, f) : null;
+	if (post) {
+		x = post[0] * C + 512; y = post[1] * C + 512;
+		if (hyp(x - q.m[0].x, y - q.m[0].y) < 1500 || (moving(q) && was === i && M.post?.[q.id] === post.join())) { if (!moving(q) && !hot && Math.abs(turn(q.gun.f, post[2])) > 12 && !close.length) { did(s, M, q, 60); return go({ k: 'face', f: post[2] }); } return; }
+		(M.post ??= {})[q.id] = post.join(); did(s, M, q, 30); return go({ k: 'setup', x, y, f: post[2], w: foes.length > 1 && far < 9 * C ? 1 : 0, safe: 1 });
+	}
 	const there = hyp(x - q.x, y - q.y) < 2600;
 	if (was !== i || (!there && !moving(q))) { did(s, M, q, 15); return go({ k: far > 9 * C || q.gun ? 'move' : 'amove', x, y, f, safe: 1 }); }
 	if (there && !moving(q) && Math.abs(turn(q.f, f)) > 40 && q.hot > 60) { did(s, M, q, 60); return go({ k: q.gun ? 'face' : 'move', x, y, f }); }
@@ -99,6 +126,17 @@ function mind(s, p, q, M) {
 
 const inCover = (s, q, from) => { let n = 0; for (const m of q.m) n += coverAt(s, m.x >> 10, m.y >> 10, atan2(from.y - m.y, from.x - m.x)); return n >= q.m.length; };
 
+// The good gun place at a point that looks most towards where they will come from, and that no other gun has.
+function gunPost(s, q, i, f) {
+	let best = null, bv = 1e9;
+	for (const g of MAPS[s.map].guns[i] || []) {
+		const x = g[0] * C + 512, y = g[1] * C + 512;
+		if (s.squads.some((e) => e !== q && e.t === q.t && e.gun && e.m.length && hyp(e.m[0].x - x, e.m[0].y - y) < 3 * C)) continue;
+		const v = Math.abs(turn(g[2], f)) + Math.floor(hyp(q.m[0].x - x, q.m[0].y - y) / 256);
+		if (v < bv) { bv = v; best = g; }
+	}
+	return best;
+}
 // A place beside or behind a gun, outside its arc, by the shortest way that stays out of it.
 function round(s, q, g, r) {
 	const D = danger(s, q.t), far = distances(s, q.t, cellAt(s, q.m[0].x, q.m[0].y), D); let best = null, bv = 1e9;

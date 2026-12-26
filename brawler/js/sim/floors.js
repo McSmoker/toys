@@ -103,16 +103,16 @@ export const ARENAS = [
 ];
 
 export const TUTORIAL = { w: 760, theme: 'cubes', steps: [
-	{ id: 'move', text: 'Move' }, { id: 'hit', text: 'Hit Beanbag Dave three times in a row' }, { id: 'launch', text: 'Now send him up: Light, then Heavy' },
-	{ id: 'juggle', text: 'He is in the air. Hit him before he lands' }, { id: 'throw', text: 'Grab him, then Grab again to throw' },
-	{ id: 'item', text: 'Pick up the chair with Grab. Heavy throws it' }, { id: 'dodge', text: 'Dodge. You cannot be hit while rolling' }, { id: 'special', text: 'Special. Try it with a direction too' }] };
+	{ id: 'hit', keys: 'W W W', text: 'Hit Beanbag Dave three times in a row' },
+	{ id: 'circle', keys: 'F W', text: 'Roll down, then toward him, and hit' },
+	{ id: 'heavy', keys: 'F H', text: 'The same, with Heavy. That one costs a piece of the bar' }] };
 
 // ---------------------------------------------------------------- story. '*' is whoever is player one. 'pa' is the building.
 export const DIFFS = [
-	{ id: 'casual', name: 'Casual Friday', desc: 'Fewer turns for them, more health for you.', tok: 1, dmg: 52, hp: 85, cd: 150, lives: 5, retries: 99 },
-	{ id: 'normal', name: 'Business as Usual', desc: 'The way it was meant to be.', tok: 2, dmg: 78, hp: 100, cd: 100, lives: 3, retries: 99 },
-	{ id: 'hard', name: 'Crunch', desc: 'Bigger crowds that take turns faster.', tok: 3, dmg: 105, hp: 110, cd: 75, lives: 2, retries: 2 },
-	{ id: 'brutal', name: 'Fiscal Year End', desc: 'Elites everywhere. One comeback.', tok: 4, dmg: 135, hp: 120, cd: 55, lives: 1, retries: 0 },
+	{ id: 'casual', name: 'Casual Friday', desc: 'Fewer turns for them, more health for you.', tok: 1, dmg: 52, hp: 78, cd: 150, lives: 5, retries: 99 },
+	{ id: 'normal', name: 'Business as Usual', desc: 'The way it was meant to be.', tok: 2, dmg: 78, hp: 90, cd: 100, lives: 3, retries: 99 },
+	{ id: 'hard', name: 'Crunch', desc: 'Bigger crowds that take turns faster.', tok: 3, dmg: 105, hp: 102, cd: 75, lives: 2, retries: 2 },
+	{ id: 'brutal', name: 'Fiscal Year End', desc: 'Elites everywhere. One comeback.', tok: 4, dmg: 135, hp: 112, cd: 55, lives: 1, retries: 0 },
 ];
 
 export const STORY = {
@@ -149,5 +149,5 @@ export const STORYKEYS = Object.keys(STORY);
 
 export const DAILYMODS = [
 	{ name: 'Casual Dress', desc: 'Everybody jumps higher and floats.' }, { name: 'Bring Your Own Mug', desc: 'Everything on the floor is a printer.' }, { name: 'Restructuring', desc: 'Every third enemy is an elite.' },
-	{ name: 'Bonus Season', desc: 'Double cash. Double envelope hunters.' }, { name: 'Glass Ceiling', desc: 'You and they both hit 60% harder.' }, { name: 'Decaf', desc: 'Specials cool down twice as fast. Supers fill at half speed.' },
+	{ name: 'Bonus Season', desc: 'Double cash. Double envelope hunters.' }, { name: 'Glass Ceiling', desc: 'You and they both hit 60% harder.' }, { name: 'Decaf', desc: 'Heavy specials cost half. The power bar fills at half speed.' },
 ];

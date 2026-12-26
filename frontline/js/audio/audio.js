@@ -45,16 +45,20 @@ export class Audio {
 			case 'labelers': H(2100, 420, 0.07, 0.36, 'bandpass'); T(132, 66, 0.07, 0.4, 'sawtooth', { lp: 900 }); this.heat += 0.007; break; // heavy, low
 			case 'cart': T(420, 190, 0.07, 0.2, 'triangle'); T(840, 500, 0.04, 0.07, 'sine'); this.heat += 0.005; break; // twang
 			case 'hit': H(900, 200, 0.06, 0.24, 'lowpass'); T(180, 80, 0.06, 0.2, 'sine'); break;
-			case 'chip': if (extra === 'copier' || extra === 'cabinet') { T(1700, 1250, 0.09, 0.09, 'triangle'); T(2650, 2300, 0.05, 0.05, 'sine'); } else if (extra === 'plant') H(4200, 1800, 0.05, 0.12, 'bandpass'); else { H(1300, 500, 0.045, 0.26, 'bandpass', { q: 3 }); T(340, 190, 0.035, 0.13, 'triangle'); } break;
+			case 'chip': if (extra === 'glass') T(3600, 3000, 0.07, 0.09, 'sine'); else if (extra === 'gong') { T(196, 192, 1.1, 0.16, 'sine'); T(293, 288, 0.8, 0.08, 'sine'); } else if (extra === 'copier' || extra === 'cabinet' || extra === 'counter') { T(1700, 1250, 0.09, 0.09, 'triangle'); T(2650, 2300, 0.05, 0.05, 'sine'); } else if (extra === 'plant') H(4200, 1800, 0.05, 0.12, 'bandpass'); else { H(1300, 500, 0.045, 0.26, 'bandpass', { q: 3 }); T(340, 190, 0.035, 0.13, 'triangle'); } break;
 			case 'ric': T(2600, 900, 0.16, 0.05, 'sine'); break;
 			case 'down': T(330, 92, 0.26, 0.2, 'sawtooth', { lp: 900, lp2: 300 }); H(500, 120, 0.13, 0.32, 'lowpass', { t: now + 0.17 }); break;
 			case 'crash': H(1900, 140, 0.55, 0.55, 'lowpass'); H(4200, 1600, 0.22, 0.24, 'bandpass'); T(120, 38, 0.32, 0.45, 'sine'); break;
+			case 'glass': H(7000, 3500, 0.35, 0.4, 'highpass'); [3100, 4200, 2600, 5200, 3700].forEach((f, i) => T(f, f * 0.9, 0.16, 0.07, 'sine', { t: now + i * 0.045 })); break;
 			case 'crunch': H(2400, 300, 0.2, 0.36, 'bandpass'); break;
 			case 'toss-coffee': H(700, 1900, 0.22, 0.16, 'bandpass', { a: 0.05 }); break;
 			case 'toss-paperweight': T(150, 420, 0.13, 0.42, 'sine'); H(900, 200, 0.2, 0.34, 'lowpass'); T(1500, 420, 1.7, 0.035, 'sine', { t: now + 0.6 }); break; // thoomp, then a falling whistle
 			case 'burst': T(140, 30, 0.42, 0.8, 'sine'); H(2600, 90, 0.5, 0.7, 'lowpass'); H(6500, 2500, extra === 'coffee' ? 1 : 0.2, 0.15, 'highpass', { t: now + 0.04 }); T(90, 50, 0.09, 0.4, 'square', { lp: 500 }); this.heat += 0.06; break;
 			case 'pinned': T(740, 370, 0.16, 0.12, 'square', { lp: 2200 }); T(560, 280, 0.18, 0.12, 'square', { t: now + 0.12, lp: 2200 }); break;
 			case 'flee': for (let i = 0; i < 5; i++) H(1100, 500, 0.04, 0.2, 'bandpass', { t: now + i * 0.07 }); break;
+			case 'thunk': T(150, 48, 0.17, 0.55, 'sine'); H(900, 160, 0.09, 0.45, 'lowpass'); H(2600, 900, 0.04, 0.34, 'bandpass', { t: now + 0.09 }); T(320, 210, 0.06, 0.26, 'square', { t: now + 0.09, lp: 1400 }); break; // down, then the bolt
+			case 'gurgle': T(150, 48, 0.15, 0.4, 'sine'); for (let i = 0; i < 5; i++) T(260 + i * 50, 420 + i * 60, 0.07, 0.12, 'sine', { t: now + 0.12 + i * 0.07 }); break;
+			case 'sprung': T(220, 660, 0.12, 0.24, 'sawtooth', { lp: 2600 }); T(660, 990, 0.16, 0.18, 'square', { t: now + 0.07, lp: 3000 }); break;
 			case 'clack': H(2600, 900, 0.04, 0.32, 'bandpass'); T(260, 180, 0.05, 0.24, 'square', { t: now + 0.07, lp: 1200 }); break;
 			case 'wind': T(300, 620, 0.35, 0.05, 'sine'); break;
 			case 'tape': H(3000, 5200, 0.4, 0.2, 'bandpass', { a: 0.06, q: 2 }); break;
@@ -66,6 +70,7 @@ export class Audio {
 		switch (name) {
 			case 'click': b(660, 0.04); break;
 			case 'move': b(440, 0.05); b(587, 0.07, 0.05); break;
+			case 'place': b(330, 0.05); b(440, 0.05, 0.05); b(330, 0.08, 0.1); break;
 			case 'attack': b(392, 0.05); b(294, 0.1, 0.05); break;
 			case 'flee': b(784, 0.05); b(587, 0.05, 0.06); b(392, 0.12, 0.12); break;
 			case 'no': b(196, 0.09); b(165, 0.14, 0.09); break;

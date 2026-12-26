@@ -6,20 +6,51 @@ const PX = 20;
 const rnd = (i, k) => { let v = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(k + 7, 0x85ebca6b); v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d); return ((v ^ (v >>> 13)) >>> 0) / 4294967296; };
 // carpet by room: [x, y, w, h, colour, pattern]
 const ROOMS = {
-	office: [[0, 0, 84, 52, '#8f9aa6', 't'], [14, 0, 17, 17, '#7d97a8', 'c'], [53, 35, 17, 17, '#7d97a8', 'c'], [32, 0, 20, 17, '#a59f8f', 't'], [32, 35, 20, 17, '#a59f8f', 't'], [53, 0, 17, 17, '#a08f7c', 'w'], [14, 35, 17, 17, '#a08f7c', 'w'], [14, 18, 17, 16, '#8d9b8c', 'c'], [53, 18, 17, 16, '#8d9b8c', 'c'], [32, 18, 20, 16, '#c4b9a3', 'k']],
+	office: [[0, 0, 84, 52, '#8f9aa6', 't'],
+		[14, 0, 17, 17, '#b59a5c', 'c'], [53, 35, 17, 17, '#b59a5c', 'c'], // sales floor: mustard carpet
+		[32, 0, 20, 17, '#4e6f5c', 'c'], [32, 35, 20, 17, '#4e6f5c', 'c'], // boardroom: club green
+		[53, 0, 17, 17, '#a9aba6', 'o'], [14, 35, 17, 17, '#a9aba6', 'o'], // archive: bare concrete
+		[14, 18, 17, 16, '#8a87a0', 'c'], [53, 18, 17, 16, '#8a87a0', 'c'], // corridor
+		[32, 18, 20, 16, '#d9cba6', 'k']], // canteen: chequered tiles
 	room: [[0, 0, 34, 24, '#8d9b9f', 'c']], empty: [[0, 0, 34, 24, '#8d9b9f', 'c']],
 };
+// Half the floor's paint: borders, stripes, stains and loose paper. All flat, so nobody takes it for cover.
+function dress(g) {
+	const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * PX, y * PX, w * PX, h * PX); }, box = (x, y, w, h, l, c) => { g.strokeStyle = c; g.lineWidth = l * PX; g.strokeRect(x * PX, y * PX, w * PX, h * PX); };
+	const blob = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x * PX, y * PX, r * PX, 0, 7); g.fill(); }, line = (p, l, c) => { g.strokeStyle = c; g.lineWidth = l * PX; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x * PX, y * PX) : g.moveTo(x * PX, y * PX))); g.stroke(); };
+	const papers = (x, y, w, h, n, k) => { for (let i = 0; i < n; i++) { const a = x + rnd(i, k) * w, b = y + rnd(i, k + 1) * h; g.save(); g.translate(a * PX, b * PX); g.rotate(rnd(i, k + 2) * 6.28); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(-4, -5, 10, 13); g.fillStyle = ['#efe9d8', '#e8e2cc', '#f0df9a'][i % 3]; g.fillRect(-5, -6, 10, 13); g.fillStyle = 'rgba(60,60,90,.35)'; for (let l = 0; l < 4; l++) g.fillRect(-3, -4 + l * 2.6, 6, 0.9); g.restore(); } };
+	// sales floor: a rising arrow across the carpet, and paper everywhere
+	line([[15.2, 15.6], [19.4, 12.4], [22, 13.6], [29, 6.8]], 0.55, 'rgba(255,240,190,.3)'); line([[26.9, 6.6], [29.2, 6.5], [29.2, 8.8]], 0.55, 'rgba(255,240,190,.3)');
+	papers(15, 2, 15, 14, 34, 11);
+	// boardroom: a gold border in the carpet, and a long runner under the table
+	box(33, 1.9, 18, 14.2, 0.22, 'rgba(226,186,80,.75)'); box(33.5, 2.4, 17, 13.2, 0.08, 'rgba(226,186,80,.6)'); R(35.4, 4.4, 13.2, 5.2, 'rgba(20,40,34,.4)'); box(35.6, 4.6, 12.8, 4.8, 0.08, 'rgba(226,186,80,.6)');
+	// archive: yellow lines along the aisles, arrows, cracks and dust
+	for (const y of [38, 40.9, 41.1 + 0.9, 43.9 + 0.1, 46.9 - 1.9]) R(15.4, y - 0.04, 14.2, 0.1, 'rgba(240,196,40,.6)');
+	for (let i = 0; i < 9; i++) blob(15 + rnd(i, 41) * 15, 36 + rnd(i, 42) * 14, 0.4 + rnd(i, 43), 'rgba(60,60,60,.07)');
+	line([[15, 49], [16.4, 48.6], [17, 49.3], [18.8, 49]], 0.05, 'rgba(40,40,40,.4)'); line([[26, 36.2], [27.2, 36.5], [28, 36.1], [29.6, 36.4]], 0.05, 'rgba(40,40,40,.4)');
+	for (const x of [15, 24.6]) for (const y of [39.6, 48.4]) { g.fillStyle = 'rgba(240,196,40,.55)'; g.beginPath(); g.moveTo((x + 1.3) * PX, y * PX); g.lineTo(x * PX, (y - 0.55) * PX); g.lineTo(x * PX, (y + 0.55) * PX); g.fill(); }
+	// corridor: a worn runner down the lane, arrows to the canteen
+	R(14, 24, 17, 4, 'rgba(74,62,50,.62)'); R(14, 24.2, 17, 0.14, 'rgba(240,210,150,.65)'); R(14, 27.66, 17, 0.14, 'rgba(240,210,150,.65)');
+	for (const x of [17, 22, 27]) line([[x, 25.2], [x + 0.8, 26], [x, 26.8]], 0.2, 'rgba(240,210,150,.4)');
+	// canteen: a big cup in the tiles, spilled coffee and rings
+	for (const [x, y, r] of [[38.6, 20.2, 0.5], [39.2, 20.5, 0.28], [45, 23.2, 0.4], [34, 26.4, 0.35]]) blob(x, y, r, 'rgba(90,48,24,.4)');
+	for (const [x, y] of [[41, 19.6], [44.4, 20.9], [37.8, 24.4]]) { g.strokeStyle = 'rgba(90,48,24,.4)'; g.lineWidth = 2; g.beginPath(); g.arc(x * PX, y * PX, 7, 0, 7); g.stroke(); }
+	papers(38, 19, 9, 6, 6, 71); papers(34, 10, 16, 6, 5, 81); papers(15, 36, 15, 13, 9, 91);
+}
 export function paintFloor(s, M, teams) {
 	const cv = document.createElement('canvas'), W = s.w * PX, H = s.h * PX; cv.width = W; cv.height = H;
 	const g = cv.getContext('2d');
 	for (const [x, y, w, h, col, pat] of ROOMS[s.map] || ROOMS.room) for (let j = y; j < Math.min(s.h, y + h); j++) for (let i = x; i < Math.min(s.w, x + w); i++) {
 		g.fillStyle = col; g.fillRect(i * PX, j * PX, PX, PX);
 		const r = rnd(j * s.w + i, 1);
-		g.fillStyle = `rgba(${r > 0.5 ? '255,255,255' : '20,24,40'},${pat === 'k' ? ((i + j) & 1 ? 0.13 : 0) : Math.abs(r - 0.5) * 0.1})`; g.fillRect(i * PX, j * PX, PX, PX);
+		g.fillStyle = `rgba(${r > 0.5 ? '255,255,255' : '20,24,40'},${pat === 'k' ? ((i + j) & 1 ? 0.3 : 0) : Math.abs(r - 0.5) * 0.1})`; g.fillRect(i * PX, j * PX, PX, PX);
 		if (pat === 'c') { g.fillStyle = (i + j) & 1 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.035)'; g.fillRect(i * PX, j * PX, PX, PX); g.fillStyle = 'rgba(0,0,0,.06)'; for (let k = 0; k < 4; k++) (i + j) & 1 ? g.fillRect(i * PX + k * 5, j * PX, 1, PX) : g.fillRect(i * PX, j * PX + k * 5, PX, 1); }
 		if (pat === 'w') { g.fillStyle = 'rgba(50,30,10,.16)'; g.fillRect(i * PX, j * PX, PX, 1); g.fillRect(i * PX, j * PX + 10, PX, 1); g.fillRect(i * PX + ((j * 7 + i * 3) % 4) * 5, j * PX, 1, 10); }
+		if (pat === 'o' && !(i % 4) ) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(i * PX, j * PX, 1.5, PX); }
+		if (pat === 'o' && !(j % 4)) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(i * PX, j * PX, PX, 1.5); }
 		if (pat === 't' || pat === 'k') { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(i * PX, j * PX, PX, 1); g.fillRect(i * PX, j * PX, 1, PX); }
 	}
+	if (s.map === 'office') for (const half of [0, 1]) { g.save(); if (half) { g.translate(W, H); g.rotate(Math.PI); } dress(g); g.restore(); }
 	// the two offices: carpet in team colours, because a badge is needed there
 	for (let i = 0; i < s.w * s.h; i++) if (M.home[i]) { const x = i % s.w, y = (i / s.w) | 0; g.fillStyle = teams[M.home[i] - 1]; g.globalAlpha = 0.34; g.fillRect(x * PX, y * PX, PX, PX); g.globalAlpha = 1; }
 	// where the office will grow: tape on the floor

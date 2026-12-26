@@ -44,12 +44,11 @@ function wheel(c, x, y, r) { c.blob(x, y, r, r, 0, ramp('2a2834')); c.blob(x, y,
 function bike(c) { wheel(c, -19, 9, 9); wheel(c, 21, 9, 9); const R = ramp('f0c040'); c.limb(-19, 9, -8, 24, 1.3, 1.3, R); c.limb(-8, 24, 14, 24, 1.3, 1.3, R); c.limb(-19, 9, 3, 8, 1.3, 1.3, R); c.limb(3, 8, 14, 24, 1.3, 1.3, R); c.limb(21, 9, 14, 30, 1.3, 1.3, R); c.limb(12, 31, 18, 32, 1.4, 1.4, ramp('3a3040')); }
 function forklift(c, key) { const up = key.startsWith('upper:h') || key.startsWith('throwitem:h') ? 34 : key.includes(':w') ? 8 : 2, Y = ramp('f0b828'), K = ramp('34303e'), M = ramp('8a90a4'); c.rect(-34, 8, 50, 20, Y); c.rect(-36, 14, 10, 22, K); c.rect(14, 4, 5, 76, K); c.rect(-32, 60, 46, 4, K); c.limb(-32, 28, -32, 62, 1.4, 1.4, K); c.rect(19, 4 + up, 28, 4, M); c.rect(18, 4 + up, 4, 20, M); for (let i = 0; i < 6; i++) c.line(-33 + i * 8, 10, -29 + i * 8, 14, 0x34303e); wheel(c, -23, 8, 8); wheel(c, 8, 8, 8); c.rect(-2, 26, 8, 6, K); }
 
-const cache = new Map(); let made = 0;
+const cache = new Map();
 export function sprite(look, key) {
 	const k = look.key + '|' + key; let s = cache.get(k); if (s) return s;
-	const b = render(look, key); s = { w: b.w, h: b.h, ox: b.ox, oy: b.oy, hand: b.hand, head: b.head, c: toCanvas(b.data, b.w, b.h), f: toCanvas(b.white, b.w, b.h) }; cache.set(k, s); made++; return s;
+	const b = render(look, key); s = { w: b.w, h: b.h, ox: b.ox, oy: b.oy, hand: b.hand, head: b.head, c: toCanvas(b.data, b.w, b.h), f: toCanvas(b.white, b.w, b.h) }; cache.set(k, s); return s;
 }
-export const bakedCount = () => made;
 
 // Which frame to show for a move at tick f.
 export function moveKey(mv, f, foe) {

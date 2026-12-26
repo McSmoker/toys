@@ -1,9 +1,9 @@
 // How the crowd thinks, what the bosses do with their rooms, and what the rooms do on their own.
-import { S, G, P, E, T, ST, MODE, SC, NP, NE, pb, eb, slot, ev, rnd, rr, chance, div, abs, min, max, clamp, sign, dist, isin, icos } from './core.js';
-import { MOVES } from './moves.js';
+import { S, G, P, E, T, ST, SEG, MODE, SC, NP, NE, pb, eb, slot, ev, rnd, rr, chance, div, abs, min, max, clamp, sign, dist, isin, icos } from './core.js';
+import { MOVES, FIGHTERS } from './moves.js';
 import { ENEMIES, EK, ELITES, SK, PROPS, PK, IK } from './things.js';
 import { DIFFS } from './floors.js';
-import { px, v10, VIEW, DEPTH, FLG, HAZ, versus, isP, pi, setSt, startMove, letGo, attack, move, missile, hurt, wave, die, spawnFoe, spawnProp, spawnPick, spawnHaz, shoot, puddle, status, foeOf, bounds, crash, rob, foes } from './body.js';
+import { px, v10, VIEW, DEPTH, FLG, HAZ, versus, isP, pi, setSt, startMove, letGo, attack, move, missile, hurt, wave, die, spawnFoe, spawnProp, spawnPick, spawnHaz, shoot, puddle, status, foeOf, bounds, crash, rob, foes, rule, RULE } from './body.js';
 import { timers } from './player.js';
 
 const { k: K, x: X, y: Y, z: Z, vx: VX, vy: VY, vz: VZ, fc: FC, st: SS, f: F, mv: MV, hp: HP, mhp: MHP, hs: HS, sn: SN, iv: IV, cd: CD, ai: AI, a1: A1, a2: A2, a3: A3, tg: TG, el: EL, bf: BF, sl: SL, sh: SH, gd: GD, ph: PH, dt: DT, hc: HC, fl: FL } = E;
@@ -29,7 +29,7 @@ export function foeStep(e) {
 	if (q.gim && S[G.scene] === SC.fight) gimmick(e, q);
 	const st = S[e + SS];
 	switch (st) {
-		case ST.idle: case ST.walk: if (S[e + HP] <= 0) { setSt(e, ST.down); break; } if (q.dummy) { S[e + VX] = 0; S[e + VZ] = 0; dummy(e); break; } think(e, q, el); break;
+		case ST.idle: case ST.walk: S[e + E.sc] = 0; S[e + E.sct] = 0; S[e + E.sb] = 0; if (S[e + HP] <= 0) { setSt(e, ST.down); break; } if (q.dummy) { S[e + VX] = 0; S[e + VZ] = 0; dummy(e); break; } think(e, q, el); break;
 		case ST.attack: foeAttack(e, q, el); break;
 		case ST.flee: { S[e + VX] = S[e + FC] * v10(30); if (--S[e + DT] <= 0 || S[e + X] < S[G.cam] - px(40) || S[e + X] > S[G.cam] + px(VIEW + 40)) { if (S[e + A2]) { S[e + A2] = 0; S[G.env] = 0; spawnPick(IK.envelope, clamp(S[e + X], S[G.cam] + px(40), S[G.cam] + px(600)), S[e + Z], 0, 60); } ev('escape', S[e + X], px(40), S[e + Z], slot(e)); S[e] = T.none; return; } break; }
 		case ST.block: S[e + VZ] = 0; if (S[e + F] > S[e + SN]) setSt(e, ST.idle); break;
@@ -145,12 +145,20 @@ function gimmick(e, q) {
 		case 'traffic': if (t % (330 - ph * 70) === 0) { const v = tp(); if (v >= 0) { const h = spawnHaz(HAZ.cars, S[G.cam] + px(VIEW + 60), S[v + Z], 1, 0); if (h >= 0) S[h + E.life] = 200; } } break;
 		case 'board': if (t % (520 - ph * 90) === 0) { const m = S[G.hz2]++ % 3; ev('motion', S[G.cam] + px(320), px(90), px(20), m); if (m === 0) for (let n = 0; n < 4 + ph * 2; n++) { const h = mark(HAZ.stamp, S[G.cam] + px(rr(40, 600)), px(rr(6, 104)), 28, 13); if (h >= 0) S[h + E.life] = 60 + n * 12; } else if (m === 1) adds(EK.share, 1 + (S[G.nstart] > 2 ? 1 : 0)); else for (const x of [160, 480]) { const h = spawnHaz(HAZ.laser, S[G.cam] + px(x), px(54), 1, x < 320 ? 1 : -1); if (h >= 0) S[h + E.life] = 240; } } break;
 		case 'clock': {
-			if (S[e + A2] > 0) { if (S[e + SS] !== ST.taunt) { S[e + A2] = 0; ev('clockstop', S[e + X], px(60), S[e + Z]); break; } S[e + F] = min(S[e + F], 40); if (--S[e + A2] === 0) { S[e + HP] = min(S[e + MHP], S[e + HP] + div(S[e + MHP] * 9, 100)); ev('rewind', S[e + X], px(60), S[e + Z]); for (let i = 0; i < NP; i++) for (let n = 0; n < 3; n++) S[eb(i) + E.c1 + n] = max(S[eb(i) + E.c1 + n], 180); setSt(e, ST.idle); } break; }
+			if (S[e + A2] > 0) { if (S[e + SS] !== ST.taunt) { S[e + A2] = 0; ev('clockstop', S[e + X], px(60), S[e + Z]); break; } S[e + F] = min(S[e + F], 40); if (--S[e + A2] === 0) { S[e + HP] = min(S[e + MHP], S[e + HP] + div(S[e + MHP] * 9, 100)); ev('rewind', S[e + X], px(60), S[e + Z]); for (let i = 0; i < NP; i++) S[pb(i) + P.meter] = max(0, S[pb(i) + P.meter] - SEG); setSt(e, ST.idle); } break; }
 			if (t % 780 === 0 && ph && S[e + SS] !== ST.dizzy && S[e + SS] !== ST.air) { setSt(e, ST.taunt); S[e + A2] = 130; S[e + GD] = max(S[e + GD], 60); ev('clockup', S[e + X], px(80), S[e + Z], slot(e)); break; }
 			if (t % 600 === 300) { const h = spawnHaz(HAZ.clock, S[G.cam] + px(320), px(54), 1, 0); if (h >= 0) S[h + E.life] = 300; }
 			if (ph > 1 && t % 200 === 0) { const v = tp(); if (v >= 0) mark(HAZ.bombs, S[v + X], S[v + Z], 34, 14); }
 			break; }
 	}
+}
+
+// A puddle. If it belongs to somebody who owns the floor, they glide on it and everybody else loses their feet.
+function wet(e, v) {
+	const o = S[e + E.ow] - 1, own = o >= 0 && o < NP && S[pb(o)] && FIGHTERS[S[pb(o) + P.ch]].slick; if (S[v + E.wt] < 30 && !(own && o === slot(v))) S[v + E.wt] = 120; if (!own) return 0;
+	if (o === slot(v)) { S[v + E.gl] = 8; return 1; } if (S[v + E.tm] === S[eb(o) + E.tm]) return 1; S[v + E.pu] = 6;
+	const boss = S[v] === T.enemy && ENEMIES[S[v + K]].boss; if (boss || S[v + E.slp] > 0 || S[v + IV] > 0 || (S[v + SS] !== ST.walk && S[v + SS] !== ST.run) || (versus() && S[v + SS] !== ST.run)) return 1;
+	S[v + E.slp] = 170; setSt(v, ST.air); S[v + VY] = v10(28); S[v + Y] = 1; S[v + VX] = S[v + VX] >> 1; S[v + E.lb] = o + 1; ev('slip', S[v + X], 0, S[v + Z], slot(v)); rule(eb(o), RULE.slip); return 1;
 }
 
 // ---------------------------------------------------------------- hazards. They hurt everybody, which is an opportunity.
@@ -166,7 +174,7 @@ export function hazStep(e) {
 		case HAZ.laser: { const c = t % 210; if (temp) { S[e + X] += S[e + A2] * v10(12); } if (c === 1) reset(); if (c === 100) ev('laser', x, 0, z); if (c > 110 && c < 190) each((v) => { if (abs(S[v + X] - S[e + X]) < px(10) && S[v + Y] < px(70)) { hit(v, 10, 'K', 40, 32, S[v + X] >= S[e + X] ? 1 : -1, 'shock'); } }); break; }
 		case HAZ.belt: each((v) => { if (abs(S[v + X] - x) < px(110) && S[v + Y] <= 0 && S[v + SS] !== ST.held) S[v + X] += S[e + A1] * 210; }); for (let i = NP; i < NE; i++) { const v = eb(i); if ((S[v] === T.prop && !PROPS[S[v + K]].wall) || S[v] === T.pick) if (abs(S[v + X] - x) < px(110) && S[v + Y] <= 0) S[v + X] = clamp(S[v + X] + S[e + A1] * 210, px(20), S[G.rw] - px(20)); } break;
 		case HAZ.fork: { const c = t % 460; if (c === 1) { reset(); S[e + Z] = px(rr(14, 94)); S[e + A1] = chance(50) ? 1 : -1; } if (c === 60) ev('horn', S[e + A1] > 0 ? S[G.cam] : S[G.cam] + px(VIEW), 0, S[e + Z], k); if (c > 130 && c < 290) { S[e + A2] = (S[e + A1] > 0 ? S[G.cam] - px(60) : S[G.cam] + px(VIEW + 60)) + S[e + A1] * (c - 130) * px(5); each((v) => { if (abs(S[v + X] - S[e + A2]) < px(38) && abs(S[v + Z] - S[e + Z]) < px(15) && S[v + Y] < px(40)) hit(v, 14, 'W', 80, 40, S[e + A1]); }); for (let i = NP; i < NE; i++) { const v = eb(i); if (S[v] === T.prop && !PROPS[S[v + K]].wall && abs(S[v + X] - S[e + A2]) < px(34) && abs(S[v + Z] - S[e + Z]) < px(15)) { S[v + HP] = 0; ev('break', S[v + X], px(20), S[v + Z], S[v + K], 1); S[v] = T.none; } } } else S[e + A2] = -px(999); break; }
-		case HAZ.oil: case HAZ.water: case HAZ.soup: each((v) => { if (S[v + Y] > 0 || dist(S[v + X] - x, (S[v + Z] - z) * 2) > px(k === HAZ.oil ? 46 : 34)) return; if (k === HAZ.water) { if (S[v + E.wt] < 30) S[v + E.wt] = 120; } else if (k === HAZ.soup) { if (S[e + E.ow] === 1 && S[v] === T.fighter) return; if (S[v + E.br] <= 0) { status(v, 'burn', -1); ev('sizzle', S[v + X], 0, S[v + Z]); } } if (k !== HAZ.soup && ((S[v] === T.fighter && S[v + SS] === ST.run && t % 9 === 0 && S[v + IV] <= 0) || (S[v] === T.enemy && k === HAZ.oil && S[v + SS] === ST.walk && t % 90 === slot(v) % 90 && !ENEMIES[S[v + K]].boss))) { setSt(v, ST.air); S[v + VY] = v10(26); S[v + Y] = 1; S[v + VX] = sign(S[v + VX]) * v10(48); ev('slip', S[v + X], 0, S[v + Z], slot(v)); } }); break;
+		case HAZ.oil: case HAZ.water: case HAZ.soup: each((v) => { if (S[v + Y] > 0 || dist(S[v + X] - x, (S[v + Z] - z) * 2) > px(k === HAZ.oil ? 46 : 34)) return; if (k === HAZ.water) { if (wet(e, v)) return; } else if (k === HAZ.soup) { if (S[e + E.ow] === 1 && S[v] === T.fighter) return; if (S[v + E.br] <= 0) { status(v, 'burn', -1); ev('sizzle', S[v + X], 0, S[v + Z]); } } if (k !== HAZ.soup && ((S[v] === T.fighter && S[v + SS] === ST.run && t % 9 === 0 && S[v + IV] <= 0) || (S[v] === T.enemy && k === HAZ.oil && S[v + SS] === ST.walk && t % 90 === slot(v) % 90 && !ENEMIES[S[v + K]].boss))) { setSt(v, ST.air); S[v + VY] = v10(26); S[v + Y] = 1; S[v + VX] = sign(S[v + VX]) * v10(48); ev('slip', S[v + X], 0, S[v + Z], slot(v)); } }); break;
 		case HAZ.steam: { const c = t % 200; if (c === 1) reset(); if (c === 90) ev('hiss', x, 0, z); if (c > 100 && c < 160) each((v) => { if (abs(S[v + X] - x) < px(24) && abs(S[v + Z] - z) < px(26) && S[v + Y] < px(60)) hit(v, 6, 'U', 10, 52, S[v + X] >= x ? 1 : -1, 'burn'); }); break; }
 		case HAZ.tile: case HAZ.stamp: case HAZ.bombs: {
 			if (!temp) { if (t % 260 === 200) { const c = [0, 1, 2, 3].filter((i) => S[pb(i)] && S[eb(i) + HP] > 0 && abs(S[eb(i) + X] - x) < px(330)); if (c.length) { const v = eb(c[rnd(c.length)]); mark(k, S[v + X], S[v + Z], k === HAZ.bombs ? 36 : 24, 11); } } break; }
