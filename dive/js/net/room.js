@@ -3,6 +3,7 @@
 import { makeCode, hostRoom, joinRoom } from './net.js';
 import { Host } from './host.js';
 import { CPU_NAMES } from '../data/text.js';
+import { nextDay } from '../sim/run.js';
 
 const PREFIX = 'iseveryoneon-v1-';
 function loadPeer() {
@@ -27,10 +28,12 @@ export class Room {
 	names() { return this.seats.map((s) => (s ? { name: s.name, bot: !!s.bot, away: !!s.away } : null)); }
 	all(m) { for (const [c, q] of this.conns) if (q.seat >= 0) this.net.send(c, m); }
 	sync() { if (this.online) this.all({ t: 'seats', seats: this.names() }); this.h.change(); }
-	start(seed = (Math.random() * 0x7fffffff) | 0) {
+	tomorrow() { const n = this.host.night; this.start((n.seed + 7919) & 0x7fffffff, nextDay(n.run)); } // same people, same money, whoever is away keeps their seat
+	hurry() { if (this.isHost && this.host) this.seats.forEach((s, i) => this.host.act(i, { a: 'ready', on: true })); } // not waiting for the last one in the shop
+	start(seed = (Math.random() * 0x7fffffff) | 0, run = null) {
 		const used = new Set(this.seats.filter(Boolean).map((s) => s.name)), free = CPU_NAMES.filter((n) => !used.has(n)).sort(() => Math.random() - 0.5);
-		this.seats = this.seats.map((s) => (s && !s.bot && !s.away ? s : { name: free.pop(), bot: true })); this.started = true; if (this.host) this.host.close();
-		this.host = new Host({ seed, seats: this.seats, skip: this.skip, send: (i, m) => this.deliver(i, m) }); if (this.net) this.net.silent = 15000;
+		if (!run) this.seats = this.seats.map((s) => (s && !s.bot && !s.away ? s : { name: free.pop(), bot: true })); this.started = true; if (this.host) this.host.close();
+		this.host = new Host({ seed, seats: this.seats, skip: this.skip, run, next: () => this.tomorrow(), send: (i, m) => this.deliver(i, m) }); if (this.net) this.net.silent = 15000;
 		for (const [c, q] of this.conns) if (q.seat >= 0) this.net.send(c, { t: 'start', seats: this.names(), me: q.seat });
 		this.h.start(this.names(), this.me);
 	}
@@ -64,7 +67,7 @@ export class Room {
 			let inside = false; this.net = joinRoom(PREFIX, code, {
 				open: () => this.net.send({ t: 'hello', name, key }),
 				message: (m) => { if (m.t === 'welcome') { inside = true; this.me = m.seat; ok(); } else if (m.t === 'deny') { this.net.close(); if (!inside) fail(new Error(m.text)); else this.h.closed(m.text); } else this.fromHost(m); },
-				closed: (text) => { if (!inside) return fail(new Error(text)); this.h.closed(this.started ? 'The host left, or your connection dropped, so the night is over for you. If the host is still there, join again with the same name and your diver is yours.' : text); },
+				closed: (text) => { if (!inside) return fail(new Error(text)); this.h.closed(this.started ? 'The host left, or your connection dropped, so the day is over for you. If the host is still there, join again with the same name and your diver is yours.' : text); },
 			});
 		});
 	}

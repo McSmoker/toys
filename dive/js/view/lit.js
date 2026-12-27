@@ -5,13 +5,13 @@ import { N } from '../data/numbers.js';
 
 const four = (f) => [0, 1, 2, 3].map(f);
 export const U = {
-	uTime: { value: 0 }, uLate: { value: 0 }, uUnder: { value: 0 }, uBright: { value: 0 }, uCamY: { value: 0 }, uHush: { value: 0 },
+	uTime: { value: 0 }, uLate: { value: 0 }, uUnder: { value: 0 }, uBright: { value: 0 }, uCamY: { value: 0 }, uHush: { value: 0 }, uReach: { value: 1 },
 	uTP: { value: four(() => new THREE.Vector3()) }, uTD: { value: four(() => new THREE.Vector3(0, 0, -1)) }, uTI: { value: [0, 0, 0, 0] },
 	uLamp: { value: new THREE.Vector3() }, uLampI: { value: 1 }, uSun: { value: new THREE.Vector3(-0.62, 0.075, -0.78).normalize() },
 };
 const CONE = Math.cos(N.torchCone), CORE = Math.cos(N.torchCone * 0.42);
 export const COMMON = /* glsl */ `
-uniform float uTime, uLate, uUnder, uBright, uCamY, uLampI; uniform vec3 uTP[4], uTD[4], uLamp, uSun; uniform float uTI[4];
+uniform float uTime, uLate, uUnder, uBright, uCamY, uLampI, uReach; uniform vec3 uTP[4], uTD[4], uLamp, uSun; uniform float uTI[4];
 float hash1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash1(i), hash1(i+vec2(1,0)), f.x), mix(hash1(i+vec2(0,1)), hash1(i+vec2(1,1)), f.x), f.y); }
 float daylight(float y){ return max(uBright * .75, exp(min(y, 0.) / 15.) * (1. - .8 * uLate)); }
@@ -23,9 +23,10 @@ vec3 waterCol(vec3 d, float y){
 }
 vec3 skyCol(vec3 d){
 	float h = max(d.y, 0.), s = max(dot(d, uSun), 0.); vec3 low = mix(vec3(1.0, .36, .1), vec3(.05, .07, .13), smoothstep(.15, .95, uLate)), mid = mix(vec3(.42, .2, .26), vec3(.02, .03, .07), smoothstep(.1, .9, uLate)), top = mix(vec3(.05, .07, .17), vec3(.006, .009, .024), uLate);
+	float noon = 1. - smoothstep(0., .3, uLate); low = mix(low, vec3(1., .66, .36), noon * .7); mid = mix(mid, vec3(.52, .5, .54), noon * .8); top = mix(top, vec3(.13, .27, .46), noon * .85); // it is still afternoon when you leave
 	vec3 c = mix(low, mid, smoothstep(0., .2, h)); c = mix(c, top, smoothstep(.12, .75, h)); c += vec3(1., .42, .12) * (pow(s, 7.) * .55 + pow(s, 90.) * 1.6) * (1. - smoothstep(.2, .8, uLate)); return c;
 }
-float beam(int i, vec3 p, out vec3 L){ if (uTI[i] < .004) { L = vec3(0.); return 0.; } vec3 v = p - uTP[i]; float d = length(v); L = -v / max(d, .001); float c = dot(-L, uTD[i]); return uTI[i] * (smoothstep(${CONE.toFixed(4)}, ${CORE.toFixed(4)}, c) + .035 * smoothstep(.2, 1., c)) * exp(-d * .085) / (.35 + d * .16); }
+float beam(int i, vec3 p, out vec3 L){ if (uTI[i] < .004) { L = vec3(0.); return 0.; } vec3 v = p - uTP[i]; float d = length(v); L = -v / max(d, .001); if (i == 0) d /= uReach; float c = dot(-L, uTD[i]); return uTI[i] * (smoothstep(${CONE.toFixed(4)}, ${CORE.toFixed(4)}, c) + .035 * smoothstep(.2, 1., c)) * exp(-d * .085) / (.35 + d * .16); }
 vec3 torchCol = vec3(1., .93, .78);
 float torches(vec3 p){ float a = 0.; vec3 L; for (int i = 0; i < 4; i++) a += beam(i, p, L); return a; }
 // light hanging in your own beam
@@ -74,7 +75,7 @@ void main(){
 	if (dot(n, cameraPosition - vW) < 0.) n = -n;
 	vec3 base = vC * uTint, light;
 	if (vW.y < 0.) { float b = daylight(vW.y); light = mix(vec3(.0035, .009, .015), mix(vec3(.06, .34, .46), vec3(1.15, 1.3, 1.05), smoothstep(.16, .62, b)), b) * (.42 + .58 * (n.y * .5 + .5)) * 1.9; light += vec3(.9, .75, .45) * ripple(vW.xz + vW.y * .3) * max(n.y, 0.) * smoothstep(.25, .8, b) * 1.1; }
-	else { float s = 1. - smoothstep(.2, .85, uLate); light = mix(vec3(.05, .06, .11), vec3(.34, .24, .27), s) * (.5 + .5 * n.y) + vec3(1.5, .62, .24) * max(dot(n, uSun), 0.) * s + vec3(.012, .016, .03) + uBright * .5; }
+	else { float s = 1. - smoothstep(.2, .85, uLate); light = mix(mix(vec3(.05, .06, .11), vec3(.34, .24, .27), s), vec3(.55, .52, .52), .7 * (1. - smoothstep(0., .3, uLate))) * (.5 + .5 * n.y) + vec3(1.5, .62, .24) * max(dot(n, uSun), 0.) * s + vec3(.012, .016, .03) + uBright * .5; }
 	vec3 q = uLamp - vW; float ld = length(q); light += vec3(1., .58, .25) * uLampI * (max(dot(n, q / ld), 0.) * .8 + .2) / (.6 + ld * ld * .22) * (vW.y < 0. ? .35 : 1.) * 2.2;
 	for (int i = 0; i < 4; i++) { vec3 L; float a = beam(i, vW, L); light += torchCol * a * (max(dot(n, L), 0.) * .85 + .15) * 3.1; }
 	vec3 c = base * light + base * vG * uGlow;

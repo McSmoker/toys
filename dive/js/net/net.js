@@ -108,7 +108,7 @@ export function joinRoom(prefix, code, h) {
 			if (!msg || typeof msg !== 'object' || msg.t === 'ping') return;
 			h.message(msg);
 		});
-		conn.on('close', () => end('The host left, so the night is over.'));
+		conn.on('close', () => end('The host left, so the day is over.'));
 		conn.on('error', () => end('Lost the connection to the host.'));
 	});
 	peer.on('error', (err) => { if (!opened) end(explain(err)); });
