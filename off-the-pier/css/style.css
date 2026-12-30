@@ -1,0 +1,61 @@
+* { box-sizing: border-box; margin: 0; }
+html, body, #app { height: 100%; overflow: hidden; background: #aebfd4; font: 600 15px/1.35 system-ui, sans-serif; color: #fff; user-select: none; }
+[hidden] { display: none !important; }
+canvas.game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button, input { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; }
+button { background: #3a4056; color: #fff; cursor: pointer; }
+button:hover { background: #4c5472; }
+button:focus-visible, input:focus-visible { outline: 3px solid #ffd23f; }
+button.go { background: #ffd23f; color: #23232b; }
+button.go:hover { background: #ffdf70; }
+button.quiet { background: #2b3042; }
+
+.menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 16px; background: linear-gradient(#5b6b9a, #2f6f97); }
+.card { width: min(480px, 100%); background: #23283a; border-radius: 18px; padding: 24px; display: grid; gap: 11px; }
+h1 { font-size: 40px; font-weight: 900; line-height: 1; color: #ffd23f; }
+.sub { color: #c4cbe0; font-weight: 500; }
+.err { color: #ff9a8f; }
+.err:empty { display: none; }
+.card input { background: #151925; color: #fff; width: 100%; }
+.or, .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.code { text-transform: uppercase; letter-spacing: .2em; }
+.pick button { text-align: left; border: 3px solid transparent; display: grid; gap: 3px; align-content: start; }
+.pick span { font-size: 13px; font-weight: 500; color: #c4cbe0; }
+.pick .bouncer.on { border-color: #e2574c; }
+.pick .plumber.on { border-color: #3f8fe0; }
+.keylist { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; font-size: 12.5px; font-weight: 500; color: #aab2cb; }
+.keylist b { color: #fff; margin-right: 7px; }
+
+.panel { position: fixed; top: 10px; right: 10px; display: flex; gap: 8px; align-items: center; background: #23283acc; border-radius: 12px; padding: 6px 8px; font-size: 13px; z-index: 5; }
+.panel button { padding: 5px 10px; }
+.panel label { display: flex; gap: 6px; align-items: center; }
+.panel input { width: 70px; padding: 0; }
+.panel b { letter-spacing: .15em; padding: 0 4px; }
+
+.hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 4px #0009; }
+.hud > div { position: absolute; }
+.wave { top: 12px; left: 16px; font-size: 19px; font-weight: 800; white-space: pre; }
+.team { top: 42px; left: 16px; white-space: pre; font-size: 16px; }
+.cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0007; }
+.hitmark { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; opacity: 0; background: linear-gradient(45deg, transparent 46%, #fff 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, #fff 46% 54%, transparent 54%); mask: radial-gradient(circle, transparent 6px, #000 7px); }
+.tip { left: 0; right: 0; top: 60%; text-align: center; font-size: 19px; font-weight: 800; }
+.bar { height: 16px; border-radius: 9px; background: #0008; overflow: hidden; position: relative; }
+.fill { height: 100%; background: #e2574c; border-radius: 9px; }
+.fill.water { background: #45c2f0; }
+.fill.green { background: #6be38c; }
+.hud > .bar.prog { left: calc(50% - 110px); width: 220px; top: 66%; }
+.low { left: 16px; bottom: 16px; width: 240px; display: grid; gap: 6px; }
+.bar.hp { height: 26px; }
+.hpn { position: absolute; inset: 0; padding-left: 10px; font-weight: 900; font-size: 17px; }
+.bar.tank { height: 12px; }
+.ammo { right: 20px; bottom: 14px; font-size: 30px; font-weight: 900; }
+.big { left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(28px, 6vw, 58px); font-weight: 900; line-height: 1.15; white-space: pre-line; opacity: 0; transition: opacity .25s; }
+.notes { left: 16px; bottom: 84px; display: grid; gap: 3px; }
+.keys { right: 16px; bottom: 60px; display: grid; gap: 1px; font-size: 12.5px; font-weight: 500; opacity: .85; }
+.keys b { margin-right: 7px; }
+.keys.off { display: none; }
+.hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 130px 40px #d11f2a; }
+.dir { inset: 0; opacity: 0; width: 260px; height: 260px; margin: auto; }
+.dir::before { content: ''; position: absolute; left: 50%; top: 0; margin-left: -22px; border: 22px solid transparent; border-bottom: 18px solid #ff4a4a; border-top: 0; }
+.lock { left: 50%; top: 50%; transform: translate(-50%, 34px); background: #23283ae6; padding: 10px 18px; border-radius: 12px; font-size: 18px; }
+@media (max-width: 800px) { .keys { display: none; } }

@@ -2,6 +2,7 @@
 import { THREE, Builder, stand, picture, h01, clamp, smooth, spot3 } from './kit.js';
 import { PEOPLES, SPOTS, VILLAGE_R } from '../data/looks.js';
 import { VALUES } from '../data/values.js';
+import { levels } from '../sim/crowd.js';
 const M = new THREE.Matrix4();
 export const place = (a, u, v) => { const c = Math.cos(a), s = Math.sin(a), r = VILLAGE_R + v; return [c * r + s * u, s * r - c * u]; };
 export const facing = (a) => Math.PI / 2 - a; // yaw that looks away from the meadow, at the village's own god
@@ -27,6 +28,15 @@ export function buildVillage(a, look, old, pop, friends, foes, angles) {
 	{ const [u, v] = SPOTS[1]; at(u, v - 1.9); b.put('cyl', '#8d5c34', 0, 0.6, 0, 0.16, 1.2, 0.16).put('ball', '#e8c98a', 0, 1.05, 0, 0.8, 0.9, 0.6).put('box', '#8d5c34', 0, 1.15, 0, 1.6, 0.14, 0.14).put('ball', '#e8c98a', 0, 1.7, 0, 0.55).put('ring', '#d93a3a', 0, 1.05, 0.28, 0.4, 0.5, 0.4, Math.PI / 2); }
 	{ const [u, v] = SPOTS[2]; at(u, v - 1.9); for (const [x, y, z] of [[-0.6, 0.22, 0], [0.1, 0.22, 0], [0.8, 0.22, 0.1], [-0.25, 0.66, 0], [0.45, 0.66, 0], [0.1, 1.1, 0]]) b.put('box', ['#9aa6b5', '#8a95a4', '#a8b3c0'][Math.round(Math.abs(x * 10)) % 3], x, y, z, 0.68, 0.42, 0.5); }
 	{ const [u, v] = SPOTS[3]; at(u, v - 1.9); b.put('cone', '#6a3fae', 0, 0.95, 0, 1.9, 1.9, 1.6).put('cone', '#2b1a45', 0, 0.55, 0.42, 0.8, 1.1, 0.8).put('ball', '#ffd95e', 0, 2, 0, 0.26); }
+	// upgrades: what it is, beside its spot, and a gold star on a pole for each level
+	levels(old).forEach((n, v) => {
+		if (!n) return; const [u, w] = SPOTS[v]; for (let i = 0; i < n; i++) { at(u - 1.05 + i * 0.7, w - 2.7); b.put('cyl', '#8d5c34', 0, 1.5, 0, 0.09, 3, 0.09); for (const r of [0, Math.PI / 3]) b.put('pyr', '#ffd23f', 0, 3.15, 0, 0.62, 0.55, 0.2, 0, 0, r * 3); }
+		at(u + 1.5, w - 2.1, 0, 0.3, 0.8 + n * 0.12);
+		if (v === 0) b.put('cup', '#c96a3a', 0, 0.8, 0, 1.7, 1.6, 1.7).put('ring', '#ffd23f', 0, 1.6, 0, 1.75, 1.4, 1.75).put('ball', '#ffb347', 0, 1.6, 0, 1.4, 0.5, 1.4);
+		if (v === 1) { b.put('cyl', '#8d5c34', 0, 1, 0, 0.6, 2.6, 0.6, Math.PI / 2).put('cone', '#aab3c2', 0, 1, 1.6, 0.8, 0.8, 0.8, Math.PI / 2); for (const x of [-0.5, 0.5]) for (const z of [-0.8, 0.8]) b.put('cyl', '#5a4a58', x, 0.4, z, 0.8, 0.16, 0.8, 0, 0, Math.PI / 2); }
+		if (v === 2) b.put('box', '#8d5c34', 0, 0.12, 0, 1.7, 0.14, 1.7).put('box', '#160c26', 0, 0.2, 0, 1.3, 0.05, 1.3).put('box', '#a9743f', 0, 0.75, -0.75, 1.3, 0.12, 1.3, 1.2);
+		if (v === 3) b.put('cyl', '#4a3a5e', 0, 0.7, 0, 0.14, 1.4, 0.14).put('cyl', '#ffffff', 0, 1.5, 0, 0.8, 0.5, 0.8).put('ball', '#ffffff', 0, 1.95, 0, 1.15, 0.75, 1.15).put('ball', '#4a3a5e', -0.2, 1.25, 0.32, 0.42, 0.18, 0.2).put('ball', '#4a3a5e', 0.2, 1.25, 0.32, 0.42, 0.18, 0.2);
+	});
 	// houses, in the style of what was bought
 	const homes = clamp(3 + Math.floor(pop / 4), 3, 9), order = old.map((c, i) => [c, i]).sort((p, q) => q[0] - p[0]);
 	const slots = [[-3.6, -4], [0, -4.6], [3.6, -4], [-7.4, -3.4], [7.4, -3.4], [-1.9, -6.6], [2, -6.6], [-5.5, -6], [5.6, -6]];

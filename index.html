@@ -12,79 +12,114 @@
 	<style>
 		:root { color-scheme: dark; }
 		* { box-sizing: border-box; }
+		[hidden] { display: none !important; }
 		body { margin: 0; min-height: 100vh; background: #0d1026 linear-gradient(#0d1026, #3a1f42) fixed; color: #f3ece0; font: 16px/1.5 system-ui, sans-serif; }
 		main { max-width: 1120px; margin: 0 auto; padding: 40px 20px 56px; }
 		h1 { margin: 0; text-align: center; font: 700 clamp(48px, 9vw, 84px)/1.1 'Pixelify Sans', ui-monospace, monospace; letter-spacing: .04em; color: #fff3c4; text-shadow: 0 0 4px #ffd84a, 0 0 14px #ffb02e, 0 0 34px #ff5fa0; }
-		.sub { margin: 10px 0 34px; text-align: center; color: #f0d9a8; }
-		ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
-		a { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 2px solid #4a2f1c; border-radius: 12px; background: #221c16; color: inherit; text-decoration: none; }
-		a:hover, a:focus-visible { border-color: #e8b64c; outline: none; }
-		img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
-		.text { padding: 14px 16px 18px; }
 		h2 { margin: 0; font: 700 26px/1.2 'Pixelify Sans', ui-monospace, monospace; color: #ffe9bf; }
+		.sub { margin: 10px 0 26px; text-align: center; color: #f0d9a8; }
+		#filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 0 26px; }
+		#filters button { padding: 8px 16px; border: 2px solid #4a2f1c; border-radius: 999px; background: #221c16; color: #f0d9a8; font: inherit; cursor: pointer; }
+		#filters button:hover, #filters button:focus-visible { border-color: #e8b64c; outline: none; }
+		#filters button[aria-pressed="true"] { border-color: #e8b64c; background: #e8b64c; color: #221c16; font-weight: 600; }
+		ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
+		li a { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 2px solid #4a2f1c; border-radius: 12px; background: #221c16; color: inherit; text-decoration: none; }
+		li a:hover, li a:focus-visible { border-color: #e8b64c; outline: none; }
+		img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+		.badge { position: absolute; top: 10px; left: 10px; padding: 2px 10px; border-radius: 999px; background: #e8b64c; color: #221c16; font-size: 13px; font-weight: 600; }
+		.badge.rough { background: #221c16; color: #f0d9a8; }
+		.text { padding: 14px 16px 18px; }
 		.who { margin: 2px 0 8px; color: #e8b64c; font-size: 14px; }
 		.text p:last-child { margin: 0; }
-		#guestbook a { display: inline; border: 0; background: none; color: #e8b64c; text-decoration: underline; }
-		#guestbook { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 20px; margin: 0 0 26px; padding: 16px 18px; border: 2px solid #4a2f1c; border-radius: 12px; background: #221c16; }
-		#guestbook p { margin: 8px 0 0; }
-		#guestbook .hint { color: #c9bda9; font-size: 14px; }
+		#guestbook { max-width: 520px; margin: 44px auto 0; padding: 18px 20px; border: 2px solid #4a2f1c; border-radius: 12px; background: #221c16; }
+		#guestbook p { margin: 6px 0 12px; }
+		#guestbook a { color: #e8b64c; }
+		#guestbook .hint { margin: 8px 0 0; color: #c9bda9; font-size: 14px; }
+		/* The colours inside the frame are set in Atabook's own settings. */
 		/* The frame is pulled up to hide Atabook's logo. Another header there needs another number here. */
-		.frame { height: 330px; overflow: hidden; border-radius: 8px; background: #fff; }
+		.frame { height: 330px; overflow: hidden; border-radius: 8px; background: #221c16; }
 		iframe { display: block; width: 100%; height: calc(100% + 125px); margin-top: -125px; border: 0; color-scheme: light; }
-		@media (max-width: 800px) { #guestbook { grid-template-columns: minmax(0, 1fr); } }
 	</style>
 </head>
 <body>
 	<main>
 		<h1>One shots</h1>
-		<p class="sub">Small games for friends on a call.</p>
-		<section id="guestbook" aria-labelledby="guestbook-title">
-			<div>
-				<h2 id="guestbook-title">Guestbook</h2>
-				<p>Played something? What was fun? What annoyed you? Say which game.</p>
-				<p class="hint">Anyone can read it. You can leave the email empty. Scroll down in the box for older messages.</p>
-				<p class="hint">Not working? <a href="https://toyshelf.atabook.org/" target="_blank" rel="noopener noreferrer">Open it on its own page</a></p>
-			</div>
-			<!-- sandbox: it can run its own form and captcha, but not open windows or send this page elsewhere -->
-			<div class="frame"><iframe src="https://toyshelf.atabook.org/" title="Guestbook" sandbox="allow-scripts allow-same-origin allow-forms"></iframe></div>
-		</section>
-		<ul>
-			<li><a href="brawler/">
-				<img src="img/brawler.webp" alt="Four coworkers fighting a crowd in a boardroom" width="640" height="360">
-				<div class="text"><h2>Unpaid Overtime</h2><p class="who">Brawler, 1 to 4 players</p>
-				<p>The doors lock at 5 o'clock. Punch your way up nine floors to get the bonus back. There is one envelope.</p></div>
-			</a></li>
-			<li><a href="lane-brawler/">
-				<img src="img/lane-brawler.webp" alt="Two fighters taking on a doorman in a night market" width="640" height="360">
-				<div class="text"><h2>Lane Brawler</h2><p class="who">Fighting, 1 or 2 players, needs a keyboard or gamepad</p>
-				<p>Two lanes in a night market, one opponent each. Win yours, then drop into your friend's. The boss takes you both.</p></div>
-			</a></li>
-			<li><a href="frontline/">
-				<img src="img/frontline.webp" alt="Squads of office workers fighting over a point between the desks" width="800" height="450">
-				<div class="text"><h2>Open Plan</h2><p class="who">Tactics, 2 against 2, computers fill in</p>
-				<p>Two floors, one lease, seven points. Pin them, go round the side, and know when to run.</p></div>
-			</a></li>
-			<li><a href="tiny-folk/">
-				<img src="img/tiny-folk.webp" alt="A meadow with four tiny villages around bowls of coins" width="800" height="450">
-				<div class="text"><h2>Small Promises</h2><p class="who">Bluffing, 2 to 4 players, computers fill in</p>
-				<p>Raise a tiny people. Make a public promise every day, and decide whether to keep it.</p></div>
-			</a></li>
-			<li><a href="dive/">
+		<p class="sub">Call some friends. Pick a game.</p>
+		<div id="filters" role="group" aria-label="Show games" hidden>
+			<button type="button" data-show="all" aria-pressed="true">All</button>
+			<button type="button" data-show="recommended" aria-pressed="false">Recommended</button>
+			<button type="button" data-show="played" aria-pressed="false">Played</button>
+			<button type="button" data-show="unplayed" aria-pressed="false">Unplayed</button>
+		</div>
+		<!-- data-tags: "played" or "unplayed", and "recommended" for the ones to show off. The order here is the order on the page. -->
+		<ul id="games">
+			<li data-tags="recommended unplayed"><a href="dive/">
 				<img src="img/dive.webp" alt="A diver over a bright reef, seen past a speargun" width="800" height="450">
-				<div class="text"><h2>Is Everyone On?</h2><p class="who">Dive, 2 to 4 players, computers fill in</p>
-				<p>Spear fish off a small boat at night. The best ones are deep, they bleed, and something down there follows blood.</p></div>
+				<span class="badge">Recommended</span>
+				<div class="text"><h2>Is Everyone On?</h2><p class="who">Night diving, 2 to 4 players, bots fill in</p>
+				<p>The best fish are deep. So is the thing that follows blood.</p></div>
 			</a></li>
-			<li><a href="poker-night/">
+			<li data-tags="recommended played"><a href="brawler/">
+				<img src="img/brawler.webp" alt="Four coworkers fighting a crowd in a boardroom" width="640" height="360">
+				<span class="badge">Recommended</span>
+				<div class="text"><h2>Unpaid Overtime</h2><p class="who">Brawler, 1 to 4 players</p>
+				<p>Nine floors of coworkers. One bonus. Start punching.</p></div>
+			</a></li>
+			<li data-tags="played"><a href="tiny-folk/">
+				<img src="img/tiny-folk.webp" alt="A meadow with four tiny villages around bowls of coins" width="800" height="450">
+				<div class="text"><h2>Small Promises</h2><p class="who">Bluffing, 2 to 4 players, bots fill in</p>
+				<p>Make a promise every day. Keep it, or don't.</p></div>
+			</a></li>
+			<li data-tags="unplayed"><a href="lane-brawler/">
+				<img src="img/lane-brawler.webp" alt="Two fighters taking on a doorman in a night market" width="640" height="360">
+				<div class="text"><h2>Lane Brawler</h2><p class="who">Fighting, 1 or 2 players, keyboard or gamepad</p>
+				<p>Win your fight. Then crash your friend's.</p></div>
+			</a></li>
+			<li data-tags="unplayed"><a href="off-the-pier/">
+				<img src="img/off-the-pier.webp" alt="A bouncer has thrown a friend over a crowd of zombies in party hats" width="800" height="450">
+				<div class="text"><h2>Off the Pier</h2><p class="who">Zombies, 2 to 4 players, mouse and keyboard</p>
+				<p>Too many zombies? Throw a friend at them.</p></div>
+			</a></li>
+			<li data-tags="unplayed"><a href="frontline/">
+				<img src="img/frontline.webp" alt="Squads of office workers fighting over a point between the desks" width="800" height="450">
+				<div class="text"><h2>Open Plan</h2><p class="who">Tactics, 2 against 2, bots fill in</p>
+				<p>Two teams, one office. Take it desk by desk.</p></div>
+			</a></li>
+			<li data-tags="unplayed"><a href="poker-night/">
 				<img src="img/poker-night.webp" alt="The Casino Night sign over a train where you pick your look" width="640" height="360">
-				<div class="text"><h2>Poker Night</h2><p class="who">Crime and cards, needs a mouse and keyboard</p>
-				<p>A small town, one casino, and all your friends' money. Press “Start a train” to host.</p></div>
-			</a></li>
-			<li><a href="haul/">
-				<img src="img/haul.webp" alt="A shotgun pointed through a doorway into a bedroom" width="640" height="360">
-				<div class="text"><h2>Haul</h2><p class="who">Zombies, 2 or 3 players, early test</p>
-				<p>One house, a shotgun each, and the dead outside. Press “Host a room”. The first load takes a while.</p></div>
+				<span class="badge rough">Unfinished</span>
+				<div class="text"><h2>Poker Night</h2><p class="who">Crime and cards, mouse and keyboard</p>
+				<p>One small town, one casino, all your friends' money.</p></div>
 			</a></li>
 		</ul>
+		<section id="guestbook" aria-labelledby="guestbook-title">
+			<h2 id="guestbook-title">Played something?</h2>
+			<p>Which game? What was fun? What wasn't?</p>
+			<!-- sandbox: it can run its own form and captcha, but not open windows or send this page elsewhere -->
+			<div class="frame"><iframe src="https://toyshelf.atabook.org/" title="Leave a message" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms"></iframe></div>
+			<p class="hint">Messages are public. <a href="https://toyshelf.atabook.org/" target="_blank" rel="noopener noreferrer">Open the guestbook</a></p>
+		</section>
 	</main>
+	<script>
+		const filters = document.getElementById('filters');
+		const buttons = [...filters.querySelectorAll('button')];
+		const games = [...document.querySelectorAll('#games li')];
+		// The choice sits in the address, so a link such as toys/#recommended opens that way.
+		function show() {
+			const wanted = location.hash.slice(1);
+			const tag = buttons.some(b => b.dataset.show === wanted) ? wanted : 'all';
+			for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.show === tag);
+			for (const g of games) g.hidden = tag !== 'all' && !g.dataset.tags.split(' ').includes(tag);
+		}
+		filters.addEventListener('click', e => {
+			const b = e.target.closest('button');
+			if (!b) return;
+			history.replaceState(null, '', '#' + b.dataset.show);
+			show();
+		});
+		addEventListener('hashchange', show);
+		filters.hidden = false;
+		show();
+	</script>
 </body>
 </html>

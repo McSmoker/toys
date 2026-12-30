@@ -5,17 +5,21 @@ import { Crowd } from './crowd.js';
 import { buildVillage, place, facing, Pole, bank } from './village.js';
 import { Tossing, OtherHand } from './hand.js';
 import { Show } from './show.js';
+import { Arrow } from './arrow.js';
 import { SPOTS, PILE, VILLAGE_R } from '../data/looks.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export class World {
 	constructor(canvas, o, sound) { this.stage = new Stage(canvas, o); this.crowd = new Crowd(this.stage.scene); this.sound = sound; this.show = new Show(this.stage, this.crowd, sound); this.v = []; this.cheer = [-9, -9, -9, -9]; this.mode = 'menu'; this.last = 0; this.yaws = new Map(); this.busy = []; }
-	clear() { for (const v of this.v) { this.stage.scene.remove(v.mesh, v.pole.g); v.mesh.geometry.dispose(); if (v.hand) this.stage.scene.remove(v.hand.m.g); } this.v = []; if (this.toss) this.stage.scene.remove(this.toss.g); this.toss = null; }
+	clear() { for (const v of this.v) { this.stage.scene.remove(v.mesh, v.pole.g); v.mesh.geometry.dispose(); if (v.hand) this.stage.scene.remove(v.hand.m.g); } this.v = []; if (this.toss) this.stage.scene.remove(this.toss.g); this.toss = null; this.unaim(); }
 	// a table: how many, and which one is mine (mine is in front)
 	table(n, me) { this.clear(); this.n = n; this.me = me; this.angles = Array.from({ length: n }, (_, i) => Math.PI / 2 - ((i - me) / n) * Math.PI * 2); this.stage.build(this.angles); this.v = this.angles.map((a, i) => ({ a, mesh: new THREE.Mesh(), pole: new Pole(this.stage.scene, a, i), hand: i === me ? null : new OtherHand(this.stage.scene, a, i, i + 1), pop: 10, old: [0, 0, 0, 0], made: -9 })); this.toss = new Tossing(this.stage, this.angles[me], me, (n, a, b) => { if (n === 'land') this.cheer[b] = this.t; this.sound.play(n, a, b); }); this.toss.hide(); }
+	// my own orders by day: only drawn here
+	aim(v, to) { const was = (this.arrows ??= {})[v], key = `${this.me} ${to}`; if (was?.key === key) return; was?.gone(); this.arrows[v] = to < 0 ? null : new Arrow(this.stage.scene, this.me, to, v, this.angles); }
+	unaim() { for (const v in this.arrows) this.arrows[v]?.gone(); this.arrows = {}; }
 	state(g, mood, now = this.t || 0) { this.g = g; this.v.forEach((v, i) => { this.stage.scene.remove(v.mesh); if (v.mesh.geometry) v.mesh.geometry.dispose(); v.old = g.old[i]; v.pop = g.pop[i]; v.friends = g.friend[i]; v.foes = g.grudge[i]; v.mood = mood ? Math.sign(mood[i]) : 0; v.mesh = buildVillage(v.a, i, g.old[i], g.pop[i], g.friend[i], g.grudge[i], this.angles); v.made = now; this.stage.scene.add(v.mesh); }); }
-	day(coins) { this.wake = this.mode === 'night' && this.show.night ? { t: this.t, at: this.show.left() } : null; this.mode = 'day'; this.stage.nightTo = 0; this.show.end(); this.toss.t = this.t; this.toss.day(coins); for (const v of this.v) { v.pole.set(-1, 0); v.pole.fall = 0; } this.busy = this.v.map(() => -9); }
-	night(night, seats) { this.mode = 'night'; this.stage.nightTo = 1; this.toss.hide(); this.show.begin(night, seats, this.me, this.angles, this.v.map((v) => v.pole)); this.v.forEach((v, i) => v.pole.set(night.res.banners[i], -9)); }
+	day(coins) { this.wake = this.mode === 'night' && this.show.night ? { t: this.t, at: this.show.left() } : null; this.mode = 'day'; this.unaim(); this.stage.nightTo = 0; this.show.end(); this.toss.t = this.t; this.toss.day(coins); for (const v of this.v) { v.pole.set(-1, 0); v.pole.fall = 0; } this.busy = this.v.map(() => -9); }
+	night(night, seats) { this.mode = 'night'; this.unaim(); this.stage.nightTo = 1; this.toss.hide(); this.show.begin(night, seats, this.me, this.angles, this.v.map((v) => v.pole)); this.v.forEach((v, i) => v.pole.set(night.res.banners[i], -9)); }
 	ending(winner) { this.mode = 'end'; this.stage.nightTo = 0.35; this.toss.hide(); this.show.end(); this.winner = winner; }
 	banner(i, v) { this.v[i].pole.set(v, this.t); }
 
@@ -48,7 +52,7 @@ export class World {
 			if (this.mode === 'end') { const w = this.angles[this.winner] + Math.sin(now * 0.15) * 0.25; st.view(V(Math.cos(w) * 41, 13, Math.sin(w) * 41), V(Math.cos(w) * 13, -2.6, Math.sin(w) * 13), 1.6); }
 			if (this.mode === 'night') { this.show.frame(elapsed, now, dt, L); }
 			const dusk = this.mode === 'night'; this.v.forEach((v, i) => { const k = clamp((now - v.made) / 0.7), b = 1 + Math.sin(k * 9) * 0.12 * (1 - k); v.mesh.scale.set(1, b, 1); v.mesh.position.y = 0; v.pole.frame(now); if (!dusk) this.folk(i, now); if (v.hand) v.hand.frame(now, dt, this.mode === 'day' && !(L.locked && L.locked[i]), now - this.busy[i] < 1.2); });
-			if (this.toss) this.toss.frame(now, dt);
+			if (this.toss) this.toss.frame(now, dt); for (const v in this.arrows) this.arrows[v]?.frame(now);
 		}
 		st.frame(now, dt); this.crowd.end(); st.fx.end(now, st.cam); st.draw();
 	}

@@ -1,10 +1,11 @@
 // Computer players. They get the public state (past nights, friends, grudges) and today's banners, never anybody's coins.
 import { STYLES, LIES, LIED } from '../data/bots.js';
-import { F, S, T } from '../data/values.js';
+import { F, S, W, T } from '../data/values.js';
 import { LEARNED } from '../data/learned.js';
 import { PAIRS } from '../data/pairs.js';
-import { FLOOR } from '../data/numbers.js';
+import { FLOOR, NOSE, TABLE, UP } from '../data/numbers.js';
 import { kept } from './night.js';
+import { levels } from './crowd.js';
 import { rnd, pick } from './math.js';
 
 // Every way to split 10 coins, and how each does against each other one when two peoples meet: worked out once, only looked up here.
@@ -48,12 +49,14 @@ function guess(g, j, banner, style, r) {
 		s[s.indexOf(Math.max(...s))] += c - (s[0] + s[1] + s[2] + s[3]);
 		if (s[0] >= 0 && s[1] >= 0 && s[2] >= 0 && s[3] >= 0) return s;
 	}
+	const o = g.old[j]; if (g.day > 1 && rnd(r, 2)) return lean(r, o.indexOf(Math.max(...o)), c); // more of what they are good at
 	return roll % 4 ? lean(r, rnd(r, 4), c) : mixed(r, rnd(r, 4), c);
 }
 // What the table of learned weights looks at: my jobs, the others' jobs, and each of mine against each of theirs. Small whole
-// numbers. splits holds everybody's coins: real ones when learning, guessed ones when playing.
-const cut = (a, b) => (a < b ? a : b);
-export function features(g, me, splits, x = []) {
+// numbers. splits holds everybody's coins: real ones when learning, guessed ones when playing. aim: where I send mine;
+// where the others send theirs nobody can know.
+const cut = (a, b) => (a < b ? a : b), NONE = [NOSE, NOSE];
+export function features(g, me, splits, x = [], aim = NONE) {
 	const n = g.n, p = splits[me], o = [0, 0, 0, 0], far = n - 1; let k = 0, pals = 0, palF = 0, foeS = 0, mine = 0, spare = 0, big = 0;
 	for (let j = 0; j < n; j++) if (j !== me) { const q = splits[j]; for (let v = 0; v < 4; v++) o[v] += q[v]; if (g.friend[me][j]) { pals++; palF += q[S] + q[T]; } if (g.grudge[j][me]) foeS += q[S] + q[T]; if (g.grudge[me][j]) mine += q[S] + q[T]; spare += g.pop[j] - FLOOR; if (g.pop[j] > big) big = g.pop[j]; }
 	const mi = index(p) * M; let duel = 0, low = 99; for (let j = 0; j < n; j++) if (j !== me) { const v = GRID[mi + index(splits[j])]; duel += v; if (v < low) low = v; } x[k++] = duel; x[k++] = low;
@@ -63,10 +66,18 @@ export function features(g, me, splits, x = []) {
 	for (let v = 0; v < 4; v++) for (let w = 0; w < 4; w++) if (v !== w) { let m = 0; for (let j = 0; j < n; j++) if (j !== me) m += cut(p[v], splits[j][w]); x[k++] = m; }
 	x[k++] = own; x[k++] = spare; x[k++] = own * o[S]; x[k++] = own * o[T]; x[k++] = cut(own, o[S]); x[k++] = cut(own, o[T]); x[k++] = spare * p[S]; x[k++] = spare * p[T]; x[k++] = cut(spare, p[S]); x[k++] = cut(spare, p[T]); x[k++] = lead * o[T]; x[k++] = lead * o[S];
 	x[k++] = pals; x[k++] = palF; x[k++] = pals * p[S]; x[k++] = pals * p[F]; x[k++] = pals * p[T]; x[k++] = foeS; x[k++] = mine;
+	// upgrades that work tonight: mine, theirs, and the ones that meet
+	const up = levels(g.old[me], p), ou = [0, 0, 0, 0]; for (let j = 0; j < n; j++) if (j !== me) for (let v = 0; v < 4; v++) if (splits[j][v] >= UP.coins) ou[v] += cut(UP.most, Math.floor(g.old[j][v] / UP.per));
+	for (let v = 0; v < 4; v++) { x[k++] = up[v]; x[k++] = ou[v]; } x[k++] = up[S] * o[S]; x[k++] = up[S] * o[F]; x[k++] = up[F] * o[S]; x[k++] = up[W] * o[T]; x[k++] = up[W] * o[S]; x[k++] = up[T] * o[F]; x[k++] = p[T] * ou[W]; x[k++] = p[S] * ou[W]; x[k++] = p[S] * ou[S]; x[k++] = p[S] * ou[F]; x[k++] = p[F] * ou[T]; x[k++] = p[F] * ou[S];
+	// where I send my raiders: the table, or somebody's beds
+	const a = p[S] ? aim[0] : NOSE, tb = a === TABLE ? p[S] : 0, q = a >= 0 && a < n ? splits[a] : null; x[k++] = tb; x[k++] = cut(tb, o[F]); x[k++] = cut(tb, o[S]); x[k++] = tb && o[F] < 3 ? 1 : 0;
+	x[k++] = q ? p[S] : 0; x[k++] = q ? cut(p[S], q[W] * 2) : 0; x[k++] = q ? cut(p[S] >> 1, g.pop[a] - FLOOR) : 0; x[k++] = q ? cut(p[S], o[S] - q[S]) : 0; x[k++] = q ? cut(p[S], q[S]) : 0; x[k++] = q && q[W] >= UP.coins ? cut(UP.most, Math.floor(g.old[a][W] / UP.per)) : 0; x[k++] = q && g.friend[me][a] ? p[S] : 0; x[k++] = q ? cut(p[S], o[F]) : 0;
+	// and my sneaks
+	const b = p[T] ? aim[1] : NOSE, z = b >= 0 ? splits[b] : null; x[k++] = z ? p[T] : 0; x[k++] = z ? cut(p[T], z[W]) : 0; x[k++] = z ? cut(p[T] >> 1, g.pop[b] - FLOOR) : 0; x[k++] = z && z[W] >= UP.coins ? cut(UP.most, Math.floor(g.old[b][W] / UP.per)) : 0; x[k++] = z && n === 4 && (me + 2) % 4 === b ? p[T] : 0; x[k++] = z && g.friend[me][b] ? p[T] : 0;
 	return x;
 }
 const buf = [];
-function expect(g, me, splits) { const w = LEARNED[g.n], x = features(g, me, splits, buf); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * x[i]; return s; }
+function expect(g, me, splits, aim) { const w = LEARNED[g.n], x = features(g, me, splits, buf, aim); let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * x[i]; return s; }
 // The split that does best, looked up, in a few guessed worlds.
 function reply(worlds, me, promise, coins) {
 	const them = worlds.flatMap((w) => w.filter((s, j) => j !== me).map(index)); let best = 0, top = -1e9;
@@ -75,7 +86,7 @@ function reply(worlds, me, promise, coins) {
 }
 // Looks at many splits against many guesses and takes the best one. promise: a banner it wants to keep, or -1.
 function plan(g, me, banners, style, r, promise) {
-	const n = g.n, best = [], worlds = [];
+	const n = g.n, best = [], worlds = [], mine_ = g.old[me].indexOf(Math.max(...g.old[me]));
 	for (let k = 0; k < 10; k++) worlds.push(g.coins.map((_, j) => (j === me ? null : guess(g, j, banners[j], style, r))));
 	for (let k = 0; k < 32; k++) {
 		const v = promise >= 0 ? promise : k & 3, split = k >= 28 ? reply(worlds.slice((k - 28) * 2, (k - 28) * 2 + 4), me, promise, g.coins[me]) : k % 7 > 4 ? mixed(r, v, g.coins[me]) : lean(r, v, g.coins[me]); let u = 0;
@@ -83,23 +94,33 @@ function plan(g, me, banners, style, r, promise) {
 			w[me] = split; u += expect(g, me, w);
 			if (style.spite) for (let j = 0; j < n; j++) if (g.grudge[me][j]) u += style.spite * 25 * (split[S] + split[T]); // and it should hurt the right people
 		}
-		u += style.feast * split[F] * 600;
+		u += style.feast * split[F] * 600; if (g.day > 1) u += style.build * split[mine_] * 10; // on the way to the next upgrade
 		best.push([u, k, split]);
 	}
 	best.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
-	return best[rnd(r, 100) < style.wild ? rnd(r, best.length) : rnd(r, 3)][2];
+	const s = best[rnd(r, 100) < style.wild ? rnd(r, best.length) : rnd(r, 3)][2]; return { s, a: send(g, me, s, worlds, style, r) };
+}
+// Where to send them: every place, against the same guesses. Those who keep promises do not go to a friend's house.
+function send(g, me, split, worlds, style, r) {
+	const them = g.pop.map((_, j) => j).filter((j) => j !== me && !(g.friend[me][j] && style.truth >= 75)), out = [];
+	for (const a of split[S] ? [NOSE, TABLE, ...them] : [NOSE]) for (const b of split[T] ? [NOSE, ...them] : [NOSE]) {
+		let u = rnd(r, 3000); for (const w of worlds) { w[me] = split; u += expect(g, me, w, [a, b]); } // a little moody, so that nobody can count on them
+		for (const j of [a, b]) if (j >= 0 && j < g.n && g.grudge[me][j]) u += style.spite * 2000; out.push([u, a, b]);
+	}
+	out.sort((x, y) => y[0] - x[0]); return [out[0][1], out[0][2]];
 }
 export function botBanner(g, me, styleId, r, banners = []) {
 	const style = STYLES[styleId] || styleId;
 	if (rnd(r, 100) >= style.banner) return -1;
-	const p = plan(g, me, Array.from({ length: g.n }, (_, i) => banners[i] ?? -1), style, r, -1), top = p.indexOf(Math.max(...p));
+	const p = plan(g, me, Array.from({ length: g.n }, (_, i) => banners[i] ?? -1), style, r, -1).s, top = p.indexOf(Math.max(...p));
 	if (rnd(r, 100) >= style.truth) return pick(r, LIES[top]);
 	return style.quiet && (top === S || top === T) ? -1 : top; // some say nothing rather than warn their victims
 }
-export function botSplit(g, me, styleId, banners, r) {
+// Coins and orders: { s, a }.
+export function botMove(g, me, styleId, banners, r) {
 	const style = STYLES[styleId] || styleId, mine = banners[me] ?? -1;
 	const keep = mine >= 0 && rnd(r, 100) < style.truth;
 	let s = plan(g, me, banners, style, r, keep ? mine : -1);
-	if (mine >= 0 && !keep && kept(mine, s)) s = plan(g, me, banners, style, r, (mine + 1 + rnd(r, 3)) & 3);
+	if (mine >= 0 && !keep && kept(mine, s.s)) s = plan(g, me, banners, style, r, (mine + 1 + rnd(r, 3)) & 3);
 	return s;
 }

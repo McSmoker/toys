@@ -4,13 +4,14 @@
 // No drawing here: Node tests run this file with a pretend network.
 import { makeCode, hostRoom, joinRoom } from './net.js';
 import { commit, nonce } from './sha.js';
-import { newGame, night, over, checksum, tidy } from '../sim/night.js';
-import { botBanner, botSplit } from '../sim/bot.js';
+import { newGame, night, over, checksum, tidy, tidyAim } from '../sim/night.js';
+import { botBanner, botMove } from '../sim/bot.js';
 import { plan } from '../show/plan.js';
 import { DAY_SECONDS } from '../data/numbers.js';
 import { STYLES, STYLE_IDS, BOT_NAMES } from '../data/bots.js';
 
-const PREFIX = 'smallpromises-v2-';
+const PREFIX = 'smallpromises-v3-';
+const seal = (day, i, m) => commit(day, i, [...m.s, ...m.a], m.non); // coins and orders are sealed as one
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const int = (x, lo, hi) => (Number.isInteger(x) && x >= lo && x <= hi ? x : null);
 function loadPeer() {
@@ -91,26 +92,28 @@ export class Room {
 		} else if (this.phase === 'open') {
 			const wait = this.seats.map((_, i) => i).filter((i) => !this.opened[i]);
 			// somebody left after sealing: nobody knows their coins, so a computer decides for them
-			if (wait.length && (t > this.openAt + 8000 || wait.every((i) => this.isBot(i)))) for (const i of wait) this.opened[i] = { s: botSplit(this.g, i, this.botStyle(i), this.banners, this.secret()), non: '', sub: 1 };
+			if (wait.length && (t > this.openAt + 8000 || wait.every((i) => this.isBot(i)))) for (const i of wait) this.opened[i] = { ...this.botMove(i), non: '', sub: 1 };
 			if (this.opened.every(Boolean)) this.dusk();
 		} else if (this.phase === 'night' && t >= this.until) this.dawn();
 	}
+	legal(i, s, a) { const g = this.g; s = tidy(s, g.coins[i]); return { s, a: tidyAim(a, i, g.n, s) }; }
+	botMove(i) { const m = botMove(this.g, i, this.botStyle(i), this.banners, this.secret()); return this.legal(i, m.s, m.a); }
 	pub() { this.all({ t: 'pub', banners: this.banners, locked: this.locked }); this.h.pub(); }
 	openAll() {
 		this.called = 0; this.phase = 'open'; this.openAt = this.now();
-		this.seats.forEach((_, i) => { if (this.seals[i]) return; const s = tidy(botSplit(this.g, i, this.botStyle(i), this.banners, this.secret()), this.g.coins[i]), non = nonce(); this.seals[i] = commit(this.g.day, i, s, non); this.opened[i] = { s, non }; });
+		this.seats.forEach((_, i) => { if (this.seals[i]) return; const m = { ...this.botMove(i), non: nonce() }; this.seals[i] = seal(this.g.day, i, m); this.opened[i] = m; });
 		this.all({ t: 'open', day: this.g.day, seals: this.seals });
 		if (this.mine) this.opened[this.me] = this.mine;
 		this.h.pub(); this.tick();
 	}
 	dusk() {
-		const m = { t: 'night', day: this.g.day, splits: this.opened.map((o) => o.s), nons: this.opened.map((o) => o.non), banners: this.banners };
+		const m = { t: 'night', day: this.g.day, splits: this.opened.map((o) => o.s), aims: this.opened.map((o) => o.a), nons: this.opened.map((o) => o.non), banners: this.banners };
 		this.all(m); this.fall(m);
 		this.until = this.now() + (this.last.show.dur * 1000) / this.fast + 600; this.skips = new Set();
 	}
 	fall(m) { // everybody: work out the night
-		if (!this.isHost && this.seals.length) m.splits.forEach((s, i) => { if (m.nons[i] && this.seals[i] && commit(m.day, i, s, m.nons[i]) !== this.seals[i]) this.h.say(`${this.seats[i].name}'s coins do not match what they sealed!`); });
-		const was = this.g, { res, next, tape } = night(this.g, m.splits, m.banners, true), show = plan(res, tape);
+		if (!this.isHost && this.seals.length) m.splits.forEach((s, i) => { if (m.nons[i] && this.seals[i] && seal(m.day, i, { s, a: m.aims[i], non: m.nons[i] }) !== this.seals[i]) this.h.say(`${this.seats[i].name}'s coins do not match what they sealed!`); });
+		const was = this.g, { res, next, tape } = night(this.g, m.splits, m.banners, true, m.aims), show = plan(res, tape);
 		this.last = { was, res, next, tape, show, msg: m, at: this.now() }; this.g = next; this.phase = 'night'; this.sum = checksum(next);
 		if (!this.isHost) this.net.send({ t: 'sum', day: m.day, h: this.sum });
 		this.h.night(this.last, 0);
@@ -121,13 +124,13 @@ export class Room {
 	// ------------------------------------------------ what a player does (host or not)
 	raise(v) { if (this.phase !== 'day' || this.banners[this.me] >= 0 || this.locked[this.me]) return; if (this.isHost) { this.banners[this.me] = v; this.pub(); } else { this.banners[this.me] = v; this.net.send({ t: 'banner', v }); this.h.pub(); } }
 	busy() { const t = this.now(); if (this.phase !== 'day' || t - (this.busyAt || -9e9) < 1500) return; this.busyAt = t; if (this.isHost) this.all({ t: 'busy', i: this.me }); else this.net.send({ t: 'busy' }); }
-	lock(split) { // seal the coins; the split itself stays here
+	lock(split, aims) { // seal the coins and where they are sent; both stay here
 		if (this.phase !== 'day' || this.locked[this.me]) return;
-		const s = tidy(split, this.g.coins[this.me]), non = nonce(), h = commit(this.g.day, this.me, s, non);
-		this.mine = { s, non }; this.locked[this.me] = true;
+		this.mine = { ...this.legal(this.me, split, aims), non: nonce() }; const h = seal(this.g.day, this.me, this.mine);
+		 this.locked[this.me] = true;
 		if (this.isHost) { this.seals[0] = h; this.pub(); } else { this.net.send({ t: 'lock', day: this.g.day, h }); this.h.pub(); }
 	}
-	timeUp() { if (this.phase === 'day' && !this.locked[this.me]) this.lock(this.h.coins() || [0, 0, 0, 0]); }
+	timeUp() { if (this.phase === 'day' && !this.locked[this.me]) this.lock(this.h.coins() || [0, 0, 0, 0], this.h.aims()); }
 	skip() { if (this.phase !== 'night') return; if (this.isHost) this.wantSkip(0); else this.net.send({ t: 'skip' }); }
 	wantSkip(i) { this.skips.add(i); const need = this.seats.filter((s, k) => !this.isBot(k)).length; if (this.skips.size >= need) this.until = 0; else { this.all({ t: 'say', m: `${this.seats[i].name} wants to skip ahead.` }); this.h.say(`${this.seats[i].name} wants to skip ahead.`); } }
 
@@ -142,8 +145,8 @@ export class Room {
 		else if (m.t === 'lock') { if (this.phase === 'day' && m.day === this.g.day && !this.locked[i] && /^[0-9a-f]{64}$/.test(m.h)) { this.locked[i] = true; this.seals[i] = m.h; this.pub(); this.tick(); } }
 		else if (m.t === 'split') {
 			if (this.phase !== 'open' || this.opened[i] || !Array.isArray(m.s)) return;
-			const s = tidy(m.s, this.g.coins[i]);
-			if (commit(this.g.day, i, s, String(m.non)) === this.seals[i]) { this.opened[i] = { s, non: String(m.non) }; this.tick(); }
+			const o = { ...this.legal(i, m.s, m.a), non: String(m.non) };
+			if (seal(this.g.day, i, o) === this.seals[i]) { this.opened[i] = o; this.tick(); }
 		} else if (m.t === 'sum') { if (this.phase === 'night' && m.day === this.last.res.day && m.h !== this.sum) { console.warn('[small promises] different night at', q.name); this.odd = (this.odd || 0) + 1; this.net.send(conn, { t: 'fix', g: this.g }); } }
 		else if (m.t === 'skip') { if (this.phase === 'night') this.wantSkip(i); }
 	}
@@ -203,11 +206,11 @@ export class Room {
 			case 'time': this.timeUp(); return;
 			case 'open': { // only now may the split leave, and only if every seat, ours too, is really sealed
 				if (this.phase !== 'day' || !this.mine || m.day !== this.g.day) return;
-				if (!Array.isArray(m.seals) || m.seals.length !== this.seats.length || !m.seals.every((h) => /^[0-9a-f]{64}$/.test(h)) || m.seals[this.me] !== commit(this.g.day, this.me, this.mine.s, this.mine.non)) return;
-				this.seals = m.seals; this.phase = 'open'; this.locked = this.seats.map(() => true); this.net.send({ t: 'split', s: this.mine.s, non: this.mine.non }); this.h.pub(); return;
+				if (!Array.isArray(m.seals) || m.seals.length !== this.seats.length || !m.seals.every((h) => /^[0-9a-f]{64}$/.test(h)) || m.seals[this.me] !== seal(this.g.day, this.me, this.mine)) return;
+				this.seals = m.seals; this.phase = 'open'; this.locked = this.seats.map(() => true); this.net.send({ t: 'split', ...this.mine }); this.h.pub(); return;
 			}
 			case 'night': if (this.g && this.phase !== 'night') this.fall(m); return;
-			case 'late': { this.g = m.g; const at = m.at; const { res, next, tape } = night(m.g, m.night.splits, m.night.banners, true); this.last = { was: m.g, res, next, tape, show: plan(res, tape), msg: m.night, at: this.now() - at }; this.g = next; this.sum = checksum(next); this.banners = m.night.banners; this.locked = this.seats.map(() => true); this.phase = 'night'; this.h.night(this.last, at); return; }
+			case 'late': { this.g = m.g; const at = m.at; const { res, next, tape } = night(m.g, m.night.splits, m.night.banners, true, m.night.aims); this.last = { was: m.g, res, next, tape, show: plan(res, tape), msg: m.night, at: this.now() - at }; this.g = next; this.sum = checksum(next); this.banners = m.night.banners; this.locked = this.seats.map(() => true); this.phase = 'night'; this.h.night(this.last, at); return; }
 			case 'fix': this.g = m.g; return;
 			case 'end': if (m.g) this.g = m.g; this.phase = 'end'; this.h.end(); return;
 			case 'say': this.h.say(m.m); return;

@@ -10,8 +10,9 @@ export function why(d, me, f) {
 		case 'born': return `${n} ${I[0]} new at the table`;
 		case 'raid': return got ? `${n} ${I[1]} carried off from ${o}` : `${n} ${I[1]} carried off by ${o}`;
 		case 'theft': return got ? `${n} ${I[3]} led out of ${o}’s beds` : `${n} ${I[3]} led out of bed by ${o}`;
-		case 'caught': return got ? `${n} ${I[2]} caught from ${o}’s raiders` : `${n} ${I[2]} raiders kept by ${o}’s walls`;
+		case 'caught': return got ? `${n} ${I[2]} caught from ${o}` : `${n} ${I[2]} caught by ${o}’s walls`;
 		case 'charm': return got ? `${n} ${I[3]} talked round from ${o}’s raiders` : `${n} ${I[3]} raiders talked round by ${o}`;
+		case 'cook': return got ? `${n} ${I[3]} brought home from ${o}’s table by a fake cook` : `${n} ${I[3]} left the table with ${o}’s fake cook`;
 		case 'guest': return got ? `${n} ${I[0]} sneaks of ${o} stayed for soup` : `${n} ${I[0]} sneaks stayed for ${o}’s soup`;
 	}
 	return '';
@@ -23,20 +24,39 @@ export const PURSE_WORDS = { base: 'new today', kept: 'you kept your promise', f
 export const KEEP = (n) => (n ? `Your biggest pile = promise kept: <b>+${n} 🪙</b> tomorrow` : 'Last night: no more coins to earn');
 // The list of everybody's banners, at the side
 export const VOWS = { title: 'Promised tonight', wait: 'nothing yet', none: 'no banner', kept: 'kept', broken: 'LIED' };
-export const ALONE = '🐌 1 alone';
+// Upgrades, one for each value. Every 10 old coins are a level. what: for the label and the news; n is the level.
+export const UPS = [
+	{ name: 'Grand table', what: (n) => `flipping your table takes ${n} more ⚔️` },
+	{ name: 'Battering ram', what: (n) => `your pack counts as ${n} more in a fight and at the table, and walls lose the first ${n > 1 ? n + ' ' : ''}they catch` },
+	{ name: 'Trapdoors', what: (n) => `the first ${n > 1 ? n + ' who come for your sleepers fall in and stay' : 'one who comes for your sleepers falls in and stays'}, friends too` },
+	{ name: 'Fake cooks', what: (n) => `soup cannot keep your first ${n > 1 ? n + ' sneaks' : 'sneak'}${n > 1 ? `, and ${n > 3 ? 'two of them bring' : 'one of them brings'} somebody home from the table` : ''}` },
+];
+export const UP_WORDS = { got: (v, n, need) => `<b>${'★'.repeat(n)} ${UPS[v].name}!</b> With ${need} or more ${I[v]} tonight, ${UPS[v].what(n)}.`, need: (n) => `needs ${n}` };
+// Where raiders and sneaks are sent
+export const SEND = { title: 'Send them (secret)', nose: '👃', noseTip: 'Their own nose: they pick the best thing they can see', table: '🍲', tableTip: 'To the table in the middle', to: (i, where) => `${i} → ${where}` };
+export const ALONE = '🐌 1 alone', SPARE = '1 spare: only fights';
+// The numbers in the middle of the meadow. c: the colour of a people
+export const PACK = {
+	left: (c, n) => `<b class="${c}">${n} left</b>`, draw: 'Nobody left!',
+	pack: (n) => `⚔️${n}`,
+	strike: (c, n, got, flip) => `<b class="${c}">${n} ⚔️</b> ${got ? `grab ${got}` : 'grab nobody'}<br><small>${flip ? 'dinner is over!' : 'the table holds!'}</small>`,
+	table: (n, need) => `🍲 <b>${n}</b> <small>flips at ⚔️${need}</small>`,
+};
 export const CLOCK = { bell: (s) => `Bell in ${s}`, close: (s) => `Gates shut in ${s}`, shut: 'Gates shut' };
 // Said while it happens. {a} does it, {b} is the other one.
 export const LIVE = {
 	bet: ['💔 {a} turns on {b}. They were friends!', '💔 {b} left the gate open for a friend: {a}!'], bell: ['🔔 The bell! Everybody run home!'],
 	robbed: ['{a} robs {b} on the way home!', '{b} had somebody. Now {a} does!'], back: ['{a} gets their own people back from {b}!'], hide: ['{b} runs and hides behind {a}’s walls!'], home: ['{a}’s people run home behind their own walls!'],
-	clash: ['{a} and {b} run into each other!', '{a} and {b} both wanted that. Now they fight!'], sit: ['A sneak of {b} smells {a}’s soup, and stays', '{b}’s sneak is caught with a spoon at {a}’s table'],
+	clash: ['{n} of {a} against {m} of {b}!', '{a} brings {n}, {b} brings {m}. Fight!'], flip: ['{n} raiders of {a} flip the table and grab {g}!', 'Soup everywhere! {a} came with {n} and grabs {g}.'], hold: ['{a} came with only {n}: the table holds!', '{a} grabs {g}, but everybody else keeps eating'], sit: ['A sneak of {b} smells {a}’s soup, and stays', '{b}’s sneak is caught with a spoon at {a}’s table'],
 	turned: ['{a} talks a lonely raider of {b} round!'], caught: ['{a}’s walls keep one of {b}’s raiders!', '{b} meets {a}’s walls. Splat.'], party: ['{a} and {b} push their tables together'],
+	trap: ['A trapdoor! {a} has one of {b}’s people in the cellar!', '{b} falls through {a}’s floor!'], lure: ['{a}’s fake cook walks off with one of {b}’s guests!'],
 	freed: ['{a}’s walls make {b} drop somebody!'], lead: ['{a} is in {b}’s bedroom!', '{a} leads a sleeper out of {b}’s village!'], grab: ['{a} grabs somebody from {b}!', 'Drop them, {a}! That one is {b}’s!'],
 };
 export const HINTS = [ // day 1 only
 	'You get 10 coins every day. Every coin wakes <b>one of your people</b> tonight and gives them that job. Pick one up and throw it at a spot.',
-	'🍲 eats together in the middle · ⚔️ runs there and carries people off · 🧱 guards your gate · 🎭 leads sleepers out of the biggest village, but loves soup',
-	'⚔️ and 🎭 work <b>in pairs</b>: two bring one person home. An odd one is slow 🐌, and often too late.',
+	'🍲 eats together in the middle · ⚔️ raids that table, or a village · 🧱 guards your gate · 🎭 leads sleepers out of the biggest village, but loves soup',
+	'<b>Two ⚔️ carry off one person.</b> Packs that meet cancel out: 5 against 3 leaves 2. One ⚔️ for every 4 people at the table flips it, and dinner is over. 🎭 work in pairs too.',
+	'You can <b>send</b> your ⚔️ and 🎭 to somebody, in secret. Else they follow their nose. ⚔️ go straight over the meadow and can meet others there. 10 old coins on one value earn a ★ upgrade: up to four, if you never split much.',
 	'Raise a banner: one public promise. It may be a lie. Make it your biggest pile and you kept it: that earns extra coins tomorrow.',
 	'Now talk to the others. Tonight everybody is out <b>at the same time</b>. People count where they are when the gates close.',
 ];

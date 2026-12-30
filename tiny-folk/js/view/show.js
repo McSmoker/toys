@@ -4,23 +4,25 @@ import { THREE, stand, clamp, lerp, smooth, outBack, h01, turnTo } from './kit.j
 import { coinMesh } from './hand.js';
 import { prop } from './props.js';
 import { place } from './village.js';
+import { Arrow } from './arrow.js';
 import { DO } from '../sim/crowd.js';
 import { MOVES } from '../sim/night.js';
-import { tapeAt } from '../show/plan.js';
-import { OPEN, SIZE, LINES, ALONE } from '../data/show.js';
+import { tapeAt, withRam } from '../show/plan.js';
+import { OPEN, SIZE, LINES, ALONE, COUNT } from '../data/show.js';
+import { PACK } from '../data/texts.js';
 import { NIGHT, TICK, LAND } from '../data/numbers.js';
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 
 // How each thing somebody can be doing looks from far away: pose and face.
 const LOOK = {
 	[DO.sleep]: ['lie', 'sleep'], [DO.walk]: ['stand', 'flat'], [DO.table]: ['carry', 'happy'], [DO.eat]: ['eat', 'yum'], [DO.flee]: ['flee', 'shock'], [DO.charge]: ['charge', 'angry'], [DO.grab]: ['push', 'angry'], [DO.carry]: ['carry', 'smug'], [DO.held]: ['carried', 'sad'], [DO.fight]: ['angry', 'angry'],
-	[DO.dizzy]: ['dizzy', 'dizzy'], [DO.guard]: ['guard', 'flat'], [DO.sneak]: ['sneak', 'sly'], [DO.wake]: ['bow', 'sly'], [DO.lead]: ['sneak', 'smug'], [DO.led]: ['push', 'sleep'], [DO.talk]: ['wave', 'talk'], [DO.cheer]: ['cheer', 'happy'], [DO.home]: ['stand', 'happy'], [DO.bump]: ['splat', 'dizzy'], [DO.rally]: ['angry', 'angry'], [DO.safe]: ['shy', 'shock'], [DO.hit]: ['push', 'angry'],
+	[DO.dizzy]: ['dizzy', 'dizzy'], [DO.guard]: ['guard', 'flat'], [DO.sneak]: ['sneak', 'sly'], [DO.wake]: ['bow', 'sly'], [DO.lead]: ['sneak', 'smug'], [DO.led]: ['push', 'sleep'], [DO.talk]: ['wave', 'talk'], [DO.cheer]: ['cheer', 'happy'], [DO.home]: ['stand', 'happy'], [DO.bump]: ['splat', 'dizzy'], [DO.rally]: ['angry', 'angry'], [DO.safe]: ['shy', 'shock'], [DO.hit]: ['push', 'angry'], [DO.limp]: ['stand', 'sad'],
 };
 const ARMED = [DO.charge, DO.rally, DO.fight, DO.walk, DO.home], WALKS = ['stand', 'sneak', 'carry', 'push'];
-const HEARD = { table: ['thud', 0.3], new: ['pop', 0.2], grab: ['scream', 1.1], robbed: ['bonk', 0.2], clash: ['crash', 1], bump: ['splat', 0.4], lead: ['tiptoe', 2], smell: ['aww', 1], sit: ['burp', 1], turned: ['poof', 0.3], hide: ['knock', 0.5], talk: ['hello', 1.5], dizzy: ['slide', 0.8] };
-const SPARKS = { table: ['dust', 0.4], new: ['hearts', 1], robbed: ['stars', 1.2], bump: ['stars', 1.2], dizzy: ['stars', 1.2], turned: ['poof', 0.6], sit: ['poof', 0.6], freed: ['spark', 1], late: ['spark', 1] };
-const BUBBLES = { grab: ['❗', 1.1], turned: ['💡', 1.4], smell: ['🍲', 1.8], sit: ['🥄', 1.6], late: ['😤', 1.5], hide: ['😮‍💨', 1.3] };
-const OVER = -13, PULL = { grab: 3, clash: 5, robbed: 4, bump: 2, caught: 3, lead: 1, sit: 2 }; // OVER: how far in front of a village its coins turn over; PULL: what the camera leans to
+const HEARD = { table: ['thud', 0.3], new: ['pop', 0.2], grab: ['scream', 1.1], robbed: ['bonk', 0.2], clash: ['crash', 1], bump: ['splat', 0.4], lead: ['tiptoe', 2], smell: ['aww', 1], sit: ['burp', 1], turned: ['poof', 0.3], hide: ['knock', 0.5], trap: ['slide', 0.4], lure: ['hello', 1.5], talk: ['hello', 1.5], dizzy: ['slide', 0.8] };
+const SPARKS = { table: ['dust', 0.4], new: ['hearts', 1], robbed: ['stars', 1.2], bump: ['stars', 1.2], dizzy: ['stars', 1.2], turned: ['poof', 0.6], trap: ['dust', 0.4], lure: ['poof', 0.6], sit: ['poof', 0.6], freed: ['spark', 1], late: ['spark', 1] };
+const BUBBLES = { grab: ['❗', 1.1], turned: ['💡', 1.4], smell: ['🍲', 1.8], chef: ['👨‍🍳', 2.6], trap: ['🕳️', 1.6], lure: ['🍰', 1.6], sit: ['🥄', 1.6], late: ['😤', 1.5], hide: ['😮‍💨', 1.3] };
+const OVER = -13, PULL = { grab: 3, clash: 8, strike: 6, robbed: 4, bump: 2, caught: 3, trap: 4, lure: 3, lead: 1, sit: 2 }; // OVER: how far in front of a village its coins turn over; PULL: what the camera leans to
 
 export class Show {
 	constructor(stage, crowd, sound) { this.stage = stage; this.crowd = crowd; this.sound = sound; this.g = new THREE.Group(); stage.scene.add(this.g); this.p = { x: 0, y: 0 }; this.heard = {}; this.lean = V(0, 0, 0); this.end(); }
@@ -30,18 +32,20 @@ export class Show {
 		// every coin has the person it wakes
 		this.coins = this.res.splits.map((s, i) => { const who = T.people.filter((p) => p.from === i && p.base >= 0 && p.born === 0), n = s.reduce((x, y) => x + y), out = []; s.forEach((c, v) => { for (let k = 0; k < c; k++) { const m = coinMesh(v), j = out.length; m.visible = false; this.g.add(m); out.push({ v, k, j, n, id: who[j].id, m, land: OPEN.drop + (j % 5) * 0.09 + v * 0.05 }); } }); return out; });
 		this.awake = new Map(this.coins.flat().map((c) => [c.id, c.land]));
-		this.tables = T.tables.map((t) => { const m = prop('table'); m.visible = false; this.g.add(m); return { ...t, m, men: T.people.filter((p) => p.from === t.i && p.base === 0 && p.born === 0).map((p) => p.id), hits: [] }; });
+		this.tables = T.tables.map((t) => { const m = prop('table'); m.visible = false; this.g.add(m); return { ...t, m, men: T.people.filter((p) => p.from === t.i && p.base === 0 && p.born === 0).map((p) => p.id), hits: [], wobs: [] }; });
+		// where everybody was sent: seen by all once the coins are open
+		this.arrows = this.res.aims.flatMap((a, i) => a.map((to, q) => (to < 0 ? null : new Arrow(this.g, i, to, q ? 3 : 1, angles)))).filter(Boolean);
 		this.jokes();
 	}
 	// Small jokes, read from the recording. They never change it: a table that flies when raiders reach it and lands where it
 	// stood, soup on a head, raiders who wave before they attack.
 	jokes() {
-		const T = this.tape, met = new Set(); this.bubs = []; this.hats = []; this.knock = []; let last = -99; const bub = (id, t, d, n) => this.bubs.push({ id, t, d, n });
+		const T = this.tape, met = new Set(); this.bubs = []; this.hats = []; this.knock = []; const bub = (id, t, d, n) => this.bubs.push({ id, t, d, n });
 		for (const e of this.show.cues) {
 			const mid = e.x * e.x + e.y * e.y < 640000; if (BUBBLES[e.k]) bub(e.i, e.at, BUBBLES[e.k][1], BUBBLES[e.k][0]); if (e.k === 'talk') bub(e.by, e.at, 1.6, '💬');
-			if ((e.k === 'scare' || e.k === 'grab') && mid && e.at - last > 7) {
-				const tb = this.tables.filter((t) => t.down && t.down < e.t).sort((p, q) => Math.abs(p.slot - e.x) - Math.abs(q.slot - e.x))[0];
-				if (tb) { last = e.at; tb.hits.push(e.at + 0.15); const w = tb.men.find((id) => id !== e.i); if (w !== undefined) this.hats.push({ id: w, t: e.at + 1.4, d: 5 }); }
+			if (e.k === 'strike') for (const tb of this.tables) { // it wobbles while the pack comes; enough raiders flip it, fewer do not
+				if (!tb.down || tb.down >= e.t) continue; const over = e.over.includes(tb.i); tb.wobs.push([e.at - 1, e.at + (over ? 0 : 1)]); if (!over || tb.hits.length) continue;
+				tb.hits.push(e.at + 0.15); const w = tb.men.find((id) => id !== e.i); if (w !== undefined) this.hats.push({ id: w, t: e.at + 1.4, d: 5 });
 			}
 			const guest = e.k === 'bump' ? e.i : e.k === 'grab' && T.people[e.i].base < 0 && !mid ? e.by : -1; if (guest < 0) continue;
 			const id = `${T.people[guest].from}>${e.k === 'bump' ? e.a : e.b}`; if (!met.has(id)) { met.add(id); bub(guest, e.at - 1.5, 0.8, '👋'); bub(guest, e.at - 0.6, 0.7, '⚔️'); this.knock.push(e.at - 1.5); }
@@ -49,7 +53,7 @@ export class Show {
 		}
 		this.empty = !this.tables.length && this.res.splits.every((s) => !s[1]);
 	}
-	end() { while (this.g.children.length) this.g.remove(this.g.children[0]); this.night = null; this.tables = []; this.coins = []; this.pools = {}; }
+	end() { for (const a of this.arrows || []) a.gone(); this.arrows = []; while (this.g.children.length) this.g.remove(this.g.children[0]); this.night = null; this.tables = []; this.coins = []; this.pools = {}; }
 	xy(x, y) { return [(this.ca * x + this.sa * y) / 100, (this.sa * x - this.ca * y) / 100]; }
 	counts(t) { const c = this.night.was.pop.slice(); for (const e of this.show.cues) if (e.at <= t && MOVES.includes(e.k)) { c[e.a]++; if (e.b >= 0) c[e.b]--; } return c; }
 	changed(i, t) { let a = 9, s = 0; for (const e of this.show.cues) if (e.at <= t && t - e.at < a && (e.a === i || e.b === i) && MOVES.includes(e.k)) { a = t - e.at; s = e.a === i ? 1 : -1; } return [a, s]; } // how long ago a count moved, and which way
@@ -63,7 +67,7 @@ export class Show {
 	frame(t, now, dt, L) { // t: seconds since dusk; L draws labels
 		const prev = this.prev === null || t < this.prev || t - this.prev > 0.6 ? t : this.prev; this.prev = this.time = t; this.crossed = (x) => prev < x && t >= x; this.stage.shake *= Math.exp(-7 * dt); this.used = {}; this.shown = 0;
 		this.changes = Array.from({ length: this.n }, (_, i) => this.changed(i, t));
-		this.camera(t, dt); this.people(t, now, dt, L); this.opening(t, now, L); this.things(t, now); this.work(t, L); this.events(t, L); this.words(t, L);
+		this.camera(t, dt); this.people(t, now, dt, L); this.opening(t, now, L); this.things(t, now); this.work(t, L); this.tally(t, L); this.events(t, L); this.words(t, L);
 		for (const k in this.pools) this.pools[k].forEach((m, i) => { if (i >= (this.used[k] || 0)) m.visible = false; });
 	}
 	// One wide view of everything. It never cuts, and only leans a little towards the biggest thing going on.
@@ -89,6 +93,7 @@ export class Show {
 			this.poles[i].fall = bad ? clamp(after / 0.5) : 0; if (bad && after > 0 && after < 1.2) { const [x, z] = place(a, -10.4, 1.5); st.fx.burst('crumbs', x, z, 3.5, after, i + 5, st.cam); }
 			if (t > OPEN.flip + 0.6 && t < OPEN.drop + 0.2) s.forEach((c, v) => { if (!c) return; const [x, z] = place(a, (v - 1.5) * 2.7, OVER); st.project(x, z, 3.4, this.p); L.put(`cnt${i}${v}`, 'cnt', this.p.x, this.p.y, c); });
 		});
+		for (const a of this.arrows) a.frame(now, (t - OPEN.arrows) / 0.9, clamp((OPEN.gone - t) / 0.8)); if (this.arrows.length && this.crossed(OPEN.arrows)) this.sound.play('toss');
 		const liars = W.kept.map((k, i) => (k ? '' : `<b class="p${i}">${L.name(i)}</b>`)).filter(Boolean).join(' and ');
 		if (t < OPEN.flip) L.title(`Night ${W.day} falls`); else if (t < 6.2) L.title(lies && t > OPEN.snap ? `${liars} lied!` : 'The truth is out'); else L.title('');
 	}
@@ -138,7 +143,20 @@ export class Show {
 			if (pc < 0 && !alone) continue; this.stage.project(v[0], v[1], 3.1, this.p);
 			if (pc >= 0) ring('w' + j, j, B[j * 5 + 3], pc, alone ? '🐌' : '💤'); else L.put('w' + j, 'snail', this.p.x, this.p.y, '🐌');
 		}
-		if (t < this.show.bell) for (const tb of this.tables) { if (!tb.down || this.tick < tb.down) continue; const f = T.pots[k][tb.i], [x, z] = this.xy(tb.slot, 0); this.stage.project(x, z, 3.6, this.p); ring('t' + tb.i, 0, tb.i, Math.abs(f), '🍲', f <= 0); }
+		if (t < this.show.bell) for (const tb of this.tables) { if (!tb.down || this.tick < tb.down || tb.hits.some((a) => t > a)) continue; const f = T.pots[k][tb.i], [x, z] = this.xy(tb.slot, 0); this.stage.project(x, z, 3.6, this.p); ring('t' + tb.i, 0, tb.i, Math.abs(f), '🍲', f <= 0); }
+	}
+
+	// ---- what can be counted: how many run in each pack, how many sit at the table, and what came of it when they meet
+	tally(t, L) {
+		const T = this.tape, S = this.show, k = clamp(Math.floor(this.tick), 0, T.ticks - 1), f = this.tick - k, A = T.packs[k], B = T.packs[Math.min(k + 1, T.ticks - 1)], busy = new Set(); if (t > S.bell + 1) return;
+		const put = (id, x, y, h, cls, html, s) => { const [px, pz] = this.xy(x, y); this.stage.project(px, pz, h, this.p); L.put(id, cls, this.p.x, Math.max(120, this.p.y), html, s); }, pop = (a) => outBack(clamp(a * 5));
+		for (const e of S.cues) {
+			const a = t - e.at; if (e.k === 'clash' && a > 0 && a < COUNT.fight) { const end = S.cues.find((x) => x.k === 'beaten' && x.at >= e.at && x.x === e.x && x.y === e.y); if (end && t >= end.at) continue; e.size.forEach(([i]) => busy.add(i)); put('fight' + e.t, e.x, e.y, 5, 'fight', e.size.map((x) => `<b class="p${x[0]}">${withRam(x)}</b>`).join('<i>⚔️</i>'), pop(a)); }
+			if (e.k === 'beaten' && a > 0 && a < COUNT.after) { busy.add(e.a); put('fight' + e.t, e.x, e.y, 5, 'fight', e.left ? PACK.left(`p${e.a}`, e.left) : PACK.draw, pop(a)); }
+			if (e.k === 'strike' && a > 0 && a < COUNT.strike) { busy.add(e.a); this.stage.project(0, 7.4, 0, this.p); L.put('raid' + e.t, 'fight', this.p.x, this.p.y, PACK.strike(`p${e.a}`, withRam([0, e.n, e.up]), e.got, e.flip), pop(a)); } // under the table, clear of the fight
+		}
+		for (let i = 0; i < this.n; i++) if (A[i * 3] && !busy.has(i) && this.tick >= NIGHT.open + 15) { const go = B[i * 3] === A[i * 3] ? f : 0; put('pack' + i, lerp(A[i * 3 + 1], B[i * 3 + 1], go), lerp(A[i * 3 + 2], B[i * 3 + 2], go), 4.4, `pack p${i}`, PACK.pack(withRam([0, A[i * 3], T.ups[i][1]]))); }
+		const sat = T.sat[k]; if (sat && t < S.bell && this.tables.some((b) => b.down && this.tick >= b.down)) { this.stage.project(0, 3.4, 0, this.p); L.put('sat', 'sat', this.p.x, this.p.y, PACK.table(sat, T.needs[k])); }
 	}
 
 	// ---- tables, soup on heads, a lonely tumbleweed
@@ -147,9 +165,10 @@ export class Show {
 		for (const tb of this.tables) {
 			let x = 0, z = 0, h = 0, r = 0, w = 0;
 			if (!tb.down || this.tick < tb.down) { for (const id of tb.men) if (B[id * 5 + 2] === DO.table && !(t < this.awake.get(id) + 0.5)) { x += this.at[id][0]; z += this.at[id][1]; w++; } if (w) { x /= w; z /= w; h = 2.05 + Math.abs(Math.sin(now * 8)) * 0.1; } } else {
-				[x, z] = this.xy(tb.slot, 0); w = 1; for (const a of tb.hits) { const g = t - a, e = g / 1.5; if (e > 0 && e < 1) { h = 17 * e * (1 - e); r = e * PI * 4; } if (this.crossed(a)) { this.sound.play('crash'); this.hit(2); } if (g > 0 && g < 1.2) { fx('crumbs', x, z, 0.8, g, 77); fx('dust', x, z, 0.2, g, 78); } }
+				[x, z] = this.xy(tb.slot, 0); w = 1; for (const a of tb.hits) { const g = t - a, e = g / 1.5; if (e > 0 && e < 1) { h = 17 * e * (1 - e); r = e * PI * 5; } else if (e >= 1) { r = PI; h = 1.1; } // upside down: dinner is over
+				 if (this.crossed(a)) { this.sound.play('crash'); this.hit(2); } if (g > 0 && g < 1.2) { fx('crumbs', x, z, 0.8, g, 77); fx('dust', x, z, 0.2, g, 78); } }
 			}
-			tb.m.visible = w > 0; if (w) { this.put(tb.m, x, z, h, -Math.atan2(this.sa, this.ca), 1.25); if (r) this.spin(tb.m, r, 0, 0); }
+			tb.m.visible = w > 0; if (w) { this.put(tb.m, x, z, h, -Math.atan2(this.sa, this.ca), 1.25); if (r) this.spin(tb.m, r, 0, 0); else if (tb.wobs.some(([a, b]) => t > a && t < b)) { this.spin(tb.m, Math.sin(now * 26) * 0.16, 0, Math.sin(now * 19) * 0.1); this.hear('thud', 0.3); } }
 		}
 		for (const h of this.hats) { const v = this.at[h.id], a = t - h.t; if (a < 0 || a > h.d || !v) continue; const m = this.put(this.next('pot'), v[0], v[1], v[5] + 1.75 + (1 - clamp(a / 0.25)) * 3, v[4], 1.15); this.spin(m, PI, 0, 0.2); if (this.crossed(h.t + 0.25)) this.hear('pot', 1); }
 		if (this.empty) { const e = (t - 14) / 9; if (e > 0 && e < 1) { const m = this.put(this.next('weed'), -10 + e * 20, 2 - e * 3, Math.abs(Math.sin(e * 22)) * 1.2 + 0.5, 0, 1.6); this.spin(m, 0, 0, -e * 20); } if (this.crossed(14)) this.sound.play('wind'); if (this.crossed(19)) this.sound.play('cough'); }
